@@ -9,7 +9,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
 [assembly: System.Reflection.AssemblyProduct("FilmShelf")]
 [assembly: System.Reflection.AssemblyTitle("FilmShelf")]
 
@@ -64,11 +64,24 @@ sealed class FilmShelf : Form
                 foreach(string file in new[] { "smoke-ok.log", "smoke-failed.log", "smoke-errors.log" })
                     File.Delete(Path.Combine(root,file));
             }
-            string cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FilmShelf", "WebView2");
+            string local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
+            if(String.IsNullOrEmpty(local)) local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string profile = Path.Combine(local, "FilmShelf");
+            string cache = Path.Combine(profile, "WebView2");
             var env = await CoreWebView2Environment.CreateAsync(null,cache);
             await page.EnsureCoreWebView2Async(env);
             var core = page.CoreWebView2;
             core.SetVirtualHostNameToFolderMapping("filmshelf.invalid", Path.Combine(root,"UI"),CoreWebView2HostResourceAccessKind.Deny);
+            if(!smoke) {
+                // Only the photo subtree is exposed. DenyCors permits <img>
+                // display but blocks cross-origin script access to local files.
+                string pictures = Path.Combine(profile,"Library","photos");
+                try { Directory.CreateDirectory(pictures); }
+                catch(UnauthorizedAccessException) { } // The bundled library still works.
+                catch(IOException) { }
+                if(Directory.Exists(pictures))
+                    core.SetVirtualHostNameToFolderMapping("pictures.invalid", pictures, CoreWebView2HostResourceAccessKind.DenyCors);
+            }
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.AreHostObjectsAllowed = false;

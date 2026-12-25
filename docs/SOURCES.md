@@ -6,6 +6,12 @@
 
 The public build includes eight original FilmShelf examples. Its illustrations are generated locally and show design palettes. Camera output may differ.
 
+## 本机更新 · Local updates
+
+用户可主动从 [Fuji X Weekly](https://fujixweekly.com/recipes/) 获取个人离线资料。下载条目在详情页标注作者、文章日期和原文链接。样片来自原文或同一作品的目录图片，摄影署名请见对应原文图注。双语参数摘要由本机生成。下表是整理当日的索引，后续新增条目的来源以应用中各自的原文链接为准。
+
+Downloaded entries include their source links, dates and creator attribution in the app. See the original article for individual photo credits. Summaries are generated locally. This dated index does not include recipes added after its publication.
+
 ## Fuji X Weekly 参考索引
 
 感谢 [Ritchie Roesch](https://fujixweekly.com/about/)、合作作者和摄影师在 [Fuji X Weekly](https://fujixweekly.com/recipes/) 分享配方和拍摄经验。参见站长的[配方署名说明](https://fujixweekly.com/2021/01/11/dont-steal-my-stuff/)和[摄影作品及文字的使用说明](https://fujixweekly.com/2019/12/19/tis-the-season-for-stealing/)。

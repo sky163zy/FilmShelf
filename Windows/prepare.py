@@ -124,6 +124,11 @@ def runtime(output):
 def application(output):
     for name in ('host.py', 'companion.py', 'develop.py', 'usb_camera.py'):
         copy(output, 'Windows/' + name)
+    # Copy the engine code only, never its local cache or personal photos.
+    for source in sorted((ROOT / 'syncfx').glob('*.py')):
+        copy(output, 'syncfx/' + source.name)
+    if not (output / 'syncfx/engine.py').is_file():
+        raise ValueError('Missing library update engine')
     for suffix in ('*.css', '*.js', '*.html'):
         for source in (ROOT / 'App').glob(suffix):
             shutil.copyfile(source, output / 'UI' / source.name)

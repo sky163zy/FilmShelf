@@ -3,7 +3,7 @@ import AppKit
 /// Coordinates local photos on the main thread. The web view receives names,
 /// opaque handles and small display images, never paths or full-size originals.
 final class Studio {
-    private let catalog: Catalog
+    var catalog: Catalog
     private let prefs: UserDefaults
     private let send: (Object)->Void
     private var selection = PhotoSelection()

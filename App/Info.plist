@@ -7,8 +7,8 @@
 <key>CFBundleExecutable</key><string>FilmShelf</string>
 <key>CFBundleIconFile</key><string>FilmShelf.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.4.0</string>
-<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleShortVersionString</key><string>1.5.0</string>
+<key>CFBundleVersion</key><string>6</string>
 <key>CFBundleDocumentTypes</key><array><dict>
 <key>CFBundleTypeName</key><string>Fujifilm RAW and images</string>
 <key>CFBundleTypeRole</key><string>Viewer</string>

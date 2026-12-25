@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:; object-src 'none'; connect-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: filmshelf: https://pictures.invalid; object-src 'none'; connect-src 'none'; base-uri 'none'">
 <title>富士胶片库 · FilmShelf</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="studio.css">
@@ -11,6 +11,7 @@
 <script defer src="model.js"></script>
 <script defer src="photos.js"></script>
 <script defer src="ui.js"></script>
+<script defer src="library.js"></script>
 <script defer src="cameras.js"></script>
 <script defer src="studio.js"></script>
 </head>
@@ -18,6 +19,7 @@
 <aside id="side"></aside>
 <main><header id="head"></header><section id="content"></section></main>
 <div id="overlay"></div>
+<div id="libraryPane" hidden></div>
 <div id="status" role="status" hidden></div>
 </body>
 </html>

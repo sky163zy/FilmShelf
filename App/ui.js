@@ -36,7 +36,7 @@ function heart(r) {
  const saved=state.favorites.includes(r.id);
  return button('favorite',icon('heart',21),saved?t('取消收藏','Remove favorite'):t('收藏','Favorite'),'heart'+picked(saved),`data-id="${r.id}" aria-pressed="${saved}"`);
 }
-const photo=r=>`photos/${r.photoID}.jpg`;
+const photo=r=>LibraryUI.photo(r);
 const options=(list,current)=>list.map(([key,text])=>`<option value="${h(key)}" ${key===current?'selected':''}>${h(text)}</option>`).join('');
 const select=(id,items,current,title)=>`<label class="select"><select id="${id}" aria-label="${title}">${options(items,current)}</select>${icon('down',15)}</label>`;
 const heading=view=>view==='all'?t('全部配方','All recipes'):view==='favorites'?t('我的收藏','Favorites'):view==='studio'?t('RAW 冲洗','RAW Studio'):h(view);
@@ -54,7 +54,7 @@ function sidebar(){
  ${nav('studio',icon('raw',21),onWindows?'Ctrl+3':'⌘3')}
  <h3>${t('胶片模拟','Film simulations')}</h3>
  ${Object.entries(Shelf.colors).filter(([key])=>counts[key]).map(([key,c])=>nav(key,`<i class="dot" style="background:${c}"></i>`,counts[key])).join('')}</div>
- <footer>${Bodies.footer()}
+ <footer><div id="syncEntry">${LibraryUI.entry()}</div>${Bodies.footer()}
  <div class="lang">${button('language','中','中文',picked(state.lang==='zh'),'data-value="zh"')}${button('language','EN','English',picked(state.lang==='en'),'data-value="en"')}</div></footer>`;
 }
 function tabs(items,current,action){
@@ -90,10 +90,10 @@ function params(values,keys) {
 const controls=Object.keys(Shelf.labels).filter(k=>k!=='name'&&!Shelf.shooting.includes(k));
 function detail(){
  const r=byID(state.detail);
- $('main').inert=$('#side').inert=!!(r||state.preview);
+ $('main').inert=$('#side').inert=!!(r||state.preview||LibraryUI.open());
  if(!r){$('#overlay').innerHTML='';return}
  if(state.zoom){
-    $('#overlay').innerHTML=`<div class="zoom" data-action="zoom"><img src="${photo(r)}" alt="${h(r.name)}">${button('zoom',icon('close',26),t('收起','Close'),'zoomclose')}</div>`;
+    $('#overlay').innerHTML=`<div class="zoom" data-action="zoom"><img src="${LibraryUI.current(r)}" alt="${h(r.name)}">${button('zoom',icon('close',26),t('收起','Close'),'zoomclose')}</div>`;
     return;
  }
  const notes=t(r.notesZH,r.notes);
@@ -103,10 +103,10 @@ function detail(){
  const raw=r.settingsRaw?.length?`<details class="sourceParams"><summary>${t('原文参数','Source settings')}</summary><div>${r.settingsRaw.map(h).join('<br>')}</div></details>`:'';
  $('#overlay').innerHTML=`<div class="shade" data-action="close"></div><div class="modal" role="dialog" aria-modal="true" aria-label="${h(r.name)}">
  <div class="modalhead">${button('close',icon('close',20),t('关闭','Close'),'square')}<span>${group}</span><div class="toolbar">${button('language',t('EN','中文'),t('Switch to English','切换为中文'),'square small',`data-value="${t('en','zh')}"`)}${heart(r)}${button('prev',icon('prev',16),t('上一款','Previous'),'square')}${button('next',icon('next',16),t('下一款','Next'),'square')}</div></div>
- <div class="detailbody"><div class="story"><button class="hero" data-action="zoom"><img src="${photo(r)}" alt="${h(r.name)}">${icon('expand',17)}</button>
+ <div class="detailbody"><div class="story">${LibraryUI.hero(r)}
  <h2>${h(r.name)}</h2><div class="sub">${h(r.zh)}</div>
  <p>${h(t(r.zhText,r.enText))}</p>${notes.map(n=>`<p class="note">${h(n)}</p>`).join('')}
- ${r.photoID!==r.id?`<p class="sub">${t('样片与同文主配方共用，仅供参考。','Reference image shared with the main recipe in the same article.')}</p>`:''}
+ ${!r.localPhoto&&r.photoID!==r.id?`<p class="sub">${t('样片与同文主配方共用，仅供参考。','Reference image shared with the main recipe in the same article.')}</p>`:''}
  <small>${h(r.author)} · ${h(r.date)}</small>
  ${r.original?t('原创配方 · 示意图','Original recipe · Illustration'):button('article','Fuji X Weekly '+icon('link',13),t('在浏览器打开原文','Open source in browser'),'source',`data-id="${r.id}"`)}</div>
  <div class="params">${Bodies.explanation(r)}${info(Shelf.settingsFor(r,Bodies.activeModel()),r.secondSettings?t('第一次曝光','First exposure'):t('图像质量设置','Image quality settings'))}
@@ -240,7 +240,7 @@ function navigate(view,tab='slots'){
  render();
 }
 window.shortcut=function(key){
- if(state.busy||state.preview||StudioUI.blocked())return;
+ if(state.busy||state.preview||StudioUI.blocked()||LibraryUI.open())return;
  if(key==='open'){StudioUI.open(state.detail);return}
  if(key==='find'){
    if(state.view==='studio'&&!state.detail){$('#lookSearch').select();return}
@@ -251,11 +251,13 @@ window.shortcut=function(key){
 };
 document.addEventListener('click',event=>{
  const el=event.target.closest('[data-action]');
- if(!el||state.busy)return;
+ if(!el||state.busy||LibraryUI.open())return;
  const {action,id,value,file}=el.dataset;
  if(state.preview&&!['dismiss','commit'].includes(action))return;
  if(state.detail&&!el.closest('#overlay'))return;
  switch(action){
+ case 'libraryPane':LibraryUI.show();break;
+ case 'sample':LibraryUI.move(Number(value));break;
  case 'useRecipe':StudioUI.useRecipe(id);break;
  case 'navigate':navigate(value);break;
  case 'language':state.lang=value;remember();render(false);break;
@@ -301,7 +303,7 @@ document.addEventListener('input',({target:el})=>{
  if(el.id==='search'){state.query=el.value;gallery();$('#content').scrollTop=0}
 });
 document.addEventListener('keydown',e=>{
- if(state.busy)return;
+ if(state.busy||LibraryUI.open())return;
  if(e.key==='Escape'){
    if(state.preview){state.preview=null;render(false)}
    else if(state.zoom){state.zoom=false;detail()}
@@ -311,7 +313,21 @@ document.addEventListener('keydown',e=>{
    if(e.key==='ArrowRight')changeDetail(1);
  }
 });
+window.libraryUpdated=function(data){
+ // Preserve open export dialogs and in-flight camera operations. Their next
+ // regular render uses the new catalog without dismissing the active UI.
+ applyShelf(data);
+ if(state.view==='studio'){
+   if(!StudioUI.blocked()&&!state.detail)StudioUI.refreshPicker();
+ }else if(!state.preview&&!state.busy)render(false);
+ LibraryUI.refresh();
+};
 window.startShelf=function(data){
+ applyShelf(data);
+ render();
+};
+function applyShelf(data){
+ if(data.syncStatus)LibraryUI.status(data.syncStatus);
  const picks=['kodachrome-64','kodak-gold-200','kodak-portra-400-v2','cinematic-negative','fujicolor-pro-400h','ilford-hp5-plus','mccurry-kodachrome','vintage-eterna','kodak-vision3-250d'];
  const rank=r=>{const i=picks.indexOf(r.id);return i<0?picks.length:i};
  data.rows.sort((a,b)=>rank(a)-rank(b));
@@ -319,14 +335,13 @@ window.startShelf=function(data){
  state.modelCounts={};
  for(const r of state.rows)for(const model of r.models)state.modelCounts[model]=(state.modelCounts[model]||0)+1;
  if(!['all','USB'].includes(state.body)&&!state.modelCounts[state.body])state.body='all';
- render();
-};
+}
 
 if(onWindows){
  const channel=window.chrome.webview;
  channel.addEventListener('message',e=>{
    const {event,data}=e.data||{};
-   if(!['startShelf','cameraChanged','photoEvent','usbResult','shortcut'].includes(event))return;
+   if(!['startShelf','cameraChanged','photoEvent','usbResult','shortcut','libraryProgress','libraryUpdated'].includes(event))return;
    if(event!=='startShelf'){window[event](data);return}
    try{
      window.startShelf(data);

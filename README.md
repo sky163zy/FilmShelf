@@ -4,6 +4,19 @@
 
 [下载发行版](https://github.com/sky163zy/FilmShelf/releases) · [Windows 指南](Windows/README.md) · [USB 机型与限制](camera/README.md) · [配方来源与署名](docs/SOURCES.md) · [免责声明](docs/DISCLAIMER.md)
 
+## 从 Fuji X Weekly 获取公开配方
+
+1. 在左栏打开 **获取公开配方**，点击 **一键获取**。应用读取 [Fuji X Weekly 配方目录](https://fujixweekly.com/recipes/)，在本机提取公开设置、作者、原文链接和代表样片，无需登录。订阅文章中未公开的参数会被跳过。
+2. 如需更多图片，勾选 **同时下载文中全部可识别样片**。默认先为每款匹配代表样片，同一篇文章的多个版本可能共用照片。额外图片按文章分组，部分照片可能来自同文其他版本。用详情页的左右箭头查看，点击图片放大。完整图库可能需要数 GB 空间及数小时。下载过程可以暂停，或关掉进度面板继续使用应用。
+3. 日后从 **检查更新 → 增量更新** 手动获取新内容。应用比较分区、文章修改时间与本地记录，复用已解析的条目和已保存的图片，重试缺图和失败条目。缺少修改时间的文章每 30 天重新检查。中断后再次点击获取即可继续，勾选相同的图库选项可补齐图片。
+
+启动应用不会自动访问网站。获取时仅向 Fuji X Weekly 和它使用的 WordPress 图片服务请求公开内容。程序不读取登录凭据，不上传你的照片、收藏或相机备份。已保存的库可离线使用。网站改版、限流、失效图片或不支持的格式可能导致部分条目暂缺，实际数量以更新结果为准。
+
+- macOS 本地路径为 `~/Library/Application Support/FilmShelf/Library`。
+- Windows 本地路径为 `%LOCALAPPDATA%\FilmShelf\Library`。
+
+应用在本机根据参数生成中文名和双语简介。点击配方详情中的原文链接可核对实际参数和摄影署名。请在有权使用的范围内保存并仅作个人查阅，勿将下载内容、缓存或备份提交至 GitHub。
+
 ## 使用
 
 - **胶片库**　选择相机后仅显示适配配方。可按名称搜索、收藏，并在详情中核对适用机型和机内菜单值。
@@ -38,5 +51,7 @@ Apple 芯片 Mac 需要 Xcode 命令行工具和 python.org 的 Python 3.14 univ
 ## English
 
 FilmShelf is an independent offline desktop app for Windows x64 and Apple silicon Macs. Browse eight original bilingual examples, filter by camera, compare simulated looks against your RAW files and export JPEGs in batches. The [bibliography](docs/SOURCES.md) links to the original articles and credits their creators. Third-party photos, articles, translations and recipe databases are excluded from the public distribution.
+
+Use **Get recipes → Download all** to save publicly accessible Fuji X Weekly settings and a representative sample locally. Select **Include all identifiable article photos** to fetch additional images. Use **Check for updates** for incremental refreshes or to resume. Bilingual parameter summaries are generated locally. Photos and articles belong to their creators. Respect the source site's terms and do not redistribute downloaded material.
 
 Experimental USB support depends on the model, firmware and driver. Some cameras receive a complete settings backup. Save an independent backup first, compare displayed values with the camera and read the [disclaimer](docs/DISCLAIMER.md) before writing. FilmShelf has no affiliation with FUJIFILM or Fuji X Weekly.

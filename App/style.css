@@ -160,3 +160,27 @@ input[type=checkbox]{accent-color:var(--forest);margin:0}
 .grid{align-items:start}
 .story,.params{min-width:0}
 .story h2,.modalhead h2{overflow-wrap:anywhere}
+
+.syncLink{width:100%;border-radius:9px;gap:11px;padding:9px 11px;text-align:left;color:var(--forest);font-weight:600}
+.syncLink:hover{background:#dce5df}
+.syncLink span{flex:1}.syncLink small{display:block;font-size:12px;margin-top:4px;font-weight:400}
+#libraryPane{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:8}
+.syncModal{width:min(480px,88vw)}
+.syncModal .modalhead{color:var(--forest)}
+.syncModal .modalhead button{margin-left:auto}
+.syncModal .modalfoot{justify-content:flex-end}
+.syncBody{padding:22px 25px;overflow:auto}
+.syncBody p,.syncBody small{line-height:1.6}
+.syncBody h3{font-size:17px;margin-bottom:6px}
+.syncBody label{display:flex;gap:8px;align-items:center;font-weight:560;margin:19px 0 4px}
+.syncBody input,.syncBody progress{accent-color:var(--forest)}
+.syncBody input{margin:0;width:16px;height:16px}
+.syncBody small{display:block}
+#syncLive{background:var(--light);color:var(--forest);padding:14px 15px;margin:19px 0;line-height:1.65;border-radius:10px}
+#syncLive b span{float:right;font-weight:500}
+#syncLive progress{display:block;width:100%;margin:7px 0}
+#syncLive small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#syncLive .syncWarn{color:#8c4929}
+.noPhoto{display:grid;place-items:center;aspect-ratio:1.5;background:var(--light);color:var(--muted);border-radius:10px}
+.sampleNav{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:9px}
+.sampleNav .square{height:27px;width:30px}

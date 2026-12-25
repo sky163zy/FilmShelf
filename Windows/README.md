@@ -6,6 +6,10 @@
 2. 将 ZIP 完整解压到本地文件夹，再双击 `FilmShelf.exe`。请保留同级的 DLL 和文件夹。当前程序没有代码签名，打开前请核对来源和 SHA-256。
 3. 胶片库默认中文，按机型筛选后可查看兼容机型和各项菜单值。按 **Ctrl+3** 打开「RAW 冲洗」，按 **Ctrl+O** 选择一张或多张 RAF、JPEG、PNG 或 TIFF。选择配方，拖动分隔线比较，再设定 JPEG 尺寸、质量和输出目录。先试导一张，检查明暗与颜色。Windows 版使用 LibRaw，结果可能与相机和 Mac 不同。
 
+## 获取配方
+
+在左侧选择「获取公开配方 → 一键获取」，可选择同时获取文中全部可识别样片。在「检查更新」中可增量更新或补齐中断的任务。文件保存在 `%LOCALAPPDATA%\FilmShelf\Library`。获取过程需要网络，完成后可离线浏览。请勿将第三方资料打包公开。
+
 ## 连接相机
 
 先关闭其他相机软件，选择机内 USB RAW 转换/备份恢复模式，用数据线连接一台相机。「我的相机」会根据连接情况刷新。读取前先用官方工具保存独立备份。确认读取内容与机内一致后再预览写入或恢复。若只识别到机型，请参阅 [USB 说明](../camera/README.md)。应用不会替换 USB 驱动。不要在写入时断线、休眠或关闭电源。
@@ -18,7 +22,7 @@
 
 ```powershell
 python Windows/build.py --smoke
-Get-FileHash .build/dist/FilmShelf-1.4.0-Windows-x64.zip
+Get-FileHash .build/dist/FilmShelf-1.5.0-Windows-x64.zip
 ```
 
 脚本使用系统 C# 编译器，下载固定版本的 CPython、WebView2 SDK、NumPy、Pillow 和 rawpy，核对 SHA-256 后打包。离线构建可按 [prepare.py](prepare.py) 的 `ARCHIVES` 清单预置文件到 `.build/win-deps`。测试使用包内的解释器。没有桌面的构建环境可省略 `--smoke`。

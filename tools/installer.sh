@@ -57,6 +57,8 @@ res = app / 'Contents/Resources'
 env = dict(PATH='/nonexistent', PYTHONPATH='/missing', PYTHONHOME='/missing', LC_ALL='C')
 info = json.loads(check_output([app/'Contents/MacOS/FilmUSB','-I','-S','-B',res/'camera/bridge.py'],
                    env=env, cwd='/', text=True, input='{"action":"diagnose"}'))
+sync = json.loads(check_output([app/'Contents/MacOS/FilmUSB','-I','-S','-B',res/'syncfx/cli.py','--check'],env=env,cwd='/'))
+assert sync['sections'] >= 11 and not list(app.rglob('library.json'))
 profiles = json.loads((res/'camera/profiles.json').read_bytes())
 assert info['ok'] and info['profiles']==profiles and len(profiles)>=27
 assert all(profiles[m]['count']==7 for m in ['X-T2','X-T20','X-T3'])
