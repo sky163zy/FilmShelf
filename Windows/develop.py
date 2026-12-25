@@ -11,8 +11,16 @@ from base64 import b64encode
 from functools import lru_cache
 from io import BytesIO
 import math
+import os
 from pathlib import Path
 import struct
+import sys
+
+# The Windows LibRaw wheel can produce different X-Trans pixels on successive
+# OpenMP decodes of the same RAF. Set this in the app worker before loading
+# rawpy so a matching preview and export start from identical pixels.
+if sys.platform == 'win32':
+    os.environ['OMP_NUM_THREADS'] = '1'
 
 import numpy as np
 from PIL import Image, ImageChops, ImageCms, ImageFilter, ImageOps
