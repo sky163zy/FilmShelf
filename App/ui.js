@@ -19,7 +19,7 @@ function icon(name,size=18){
  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
 }
 const state={rows:[],favorites:[],lang:'zh',layout:'grid',query:'',tone:'all',source:'all',body:'all',view:'all',sort:'default',
- detail:null,tab:'slots',slot:'C1',chosen:null,shared:true,device:null,connection:{status:'offline',model:''},backups:[],preview:null,busy:'',error:'',success:'',zoom:false};
+ detail:null,tab:'slots',slot:'C1',pendingRecipe:null,request:null,device:null,connection:{status:'offline',model:''},backups:[],preview:null,busy:'',error:'',success:'',zoom:false};
 function t(zh,en){
  const v=state.lang==='zh'?zh:en;
  return onWindows&&typeof v==='string'?v.replaceAll('⌘','Ctrl+').replaceAll('Mac','PC').replaceAll('访达','资源管理器').replaceAll('Finder','File Explorer'):v;
@@ -122,7 +122,7 @@ function changeDetail(step){
  if(list.length){state.detail=list[(index+step+list.length)%list.length].id;detail()}
 }
 
-const guide=()=>t('将机身「连接设定 → 连接模式」设为「USB RAW 转换/备份恢复」。使用数据线直连 Mac，打开相机并退出其他相机软件。','Set Connection Setting → Connection Mode to USB RAW CONV./BACKUP RESTORE. Connect directly to the Mac with a data cable, turn on the camera and quit other camera apps.');
+const guide=()=>t('请先在相机的「连接设定 → 连接模式」中将 USB 模式设为「USB RAW 转换／备份恢复」，再用数据线直连电脑。打开相机并退出其他相机软件。','Before connecting the camera, set Connection Setting → Connection Mode to USB RAW CONV./BACKUP RESTORE. Then connect it directly to your computer with a USB data cable. Turn it on and quit other camera apps.');
 function cameraNote(){
  const p=Bodies.profile();
  const fw=p.exact?t(' · 固件 ',' · Firmware ')+p.exact:p.min?t(' · 固件 ≥ ',' · Firmware ≥ ')+p.min:'';
@@ -130,34 +130,51 @@ function cameraNote(){
  return `<b>${Bodies.range()} · ${type}${h(fw)}</b><br>${t('USB 写入为实验功能，写入前会自动备份。若读取值与机内不符，请取消操作。传输时请勿关机或拔线。','Experimental USB transfer. A backup is saved before writing. Cancel if values differ from the camera. Keep power and USB connected.')}`;
 }
 function slotList(){
- const slots=state.device?.slots||[];
- return `<div class="slots">${Array.from({length:Bodies.count()},(_,i)=>{
-  const key='C'+(i+1),s=slots.find(x=>x.slot===key);
-  const detail=s?`<strong>${h(s.name||s.filmSimulation)}</strong><small>${h(s.filmSimulation)} · ${h(Shelf.value('whiteBalance',s.whiteBalance,state.lang))}</small>`:
-    `<strong>${t('自定义设置','Custom setting')} ${i+1}</strong><small>${t('尚未读取','Not read')}</small>`;
-  return button('slot',`<b>${key}</b><div>${detail}</div>${key===state.slot?icon('check',16):''}`,'','slot'+picked(key===state.slot),`data-value="${key}"`);
+ const picking=!!Banks.incoming();
+ return `<div class="slots" role="group" aria-label="${t('自定义设置','Custom settings')}">${Array.from({length:Bodies.count()},(_,i)=>{
+   const key='C'+(i+1),s=Banks.current(key),draft=Banks.draft(key);
+   const local=draft&&byID(draft.id), recipe=local||s?.recipeRef;
+   const phase=local?draft.phase:s?.recipeRef?'verified':s?'read':'empty';
+   const status={pending:t('待写入','Pending'),same:t('参数一致','Matches'),verified:t('已核对','Verified'),
+     failed:t('预览失败','Preview failed'),uncertain:t('写入未确认','Unconfirmed'),read:t('已读取','Read'),empty:t('尚未读取','Not read')}[phase];
+   const title=recipe?.name?.trim()||s?.name||s?.filmSimulation||t('自定义设置 ','Custom setting ')+(i+1);
+   const subtitle=recipe?.zh||(s?[s.name?s.filmSimulation:'',Shelf.value('whiteBalance',s.whiteBalance,state.lang)].filter(Boolean).join(' · '):'');
+   const active=!picking&&key===state.slot;
+   return button('slot',`<b>${key}</b><div><strong>${h(title)}</strong><div class="bankMeta">${subtitle?`<small>${h(subtitle)}</small>`:''}<span>${phase==='verified'?icon('check',13):''}${status}</span></div></div>${picking?icon('next',16):''}`,
+     [key,title,subtitle,status].filter(Boolean).join(' · '),'slot'+picked(active),`data-phase="${phase}" aria-pressed="${active}" data-value="${key}"`);
  }).join('')}</div>`;
 }
 function assignment(){
- const choice=byID(state.chosen),r=Bodies.eligible(choice)?choice:null, current=state.device?.slots.find(x=>x.slot===state.slot);
- const list=[['',t('选择本地配方','Choose a recipe')],...state.rows.filter(Bodies.eligible).map(r=>[r.id,r.name+'  ·  '+r.zh])];
- let html=`<div class="sectionLine"><h2>${state.slot} <span>${t('配方分配','Recipe assignment')}</span></h2>${button('browseModel',t('查看适用配方','Browse recipes')+icon('next',14),'','source')}</div>${select('choose',list,state.chosen,t('选择配方','Recipe'))}`;
+ if(Banks.incoming()){
+   return `<h2>${t('选择目标档位','Select a bank')}</h2><p>${t('点选左侧档位分配这款配方。预览并确认后才会写入相机。','Pick a bank on the left. Review and confirm before writing to the camera.')}</p>
+   ${Bodies.pending()}${button('cancelAssign',t('取消分配','Cancel assignment'),'','secondary')}`;
+ }
+ const draft=Banks.draft(),current=Banks.current(),choice=byID(draft?.id),r=Bodies.eligible(choice)?choice:null;
+ const shared=draft?.shared??true;
+ const list=[['',current?.recipeRef?t('选择其他配方','Choose another recipe'):t('选择本地配方','Choose a recipe')],...state.rows.filter(Bodies.eligible).map(r=>[r.id,r.name+'  ·  '+r.zh])];
+ let html=`<div class="sectionLine"><h2>${state.slot} <span>${t('配方分配','Recipe assignment')}</span></h2>${button('browseModel',t('查看适用配方','Browse recipes')+icon('next',14),'','source')}</div>${select('choose',list,r?.id||'',state.slot+' · '+t('选择配方','Recipe'))}`;
  if(r){
    const v=Shelf.settingsFor(r,Bodies.model()), conflict=Shelf.conflicts(v,state.device?.slots||[],state.slot);
    html+=`<div class="chosen"><img src="${photo(r)}" alt=""><div><strong>${h(r.name)}</strong><p>${h(r.zh)}</p>
-   ${button('detail',t('查看参数','See settings'),'','source',`data-id="${r.id}"`)}</div></div>`;
+   ${button('detail',t('查看参数','See settings'),'','source',`data-id="${r.id}"`)}</div>${button('clearDraft',t('撤销选择','Discard choice'),'','source')}</div>`;
+   if(draft.phase==='same')html+=`<p class="note">${t('可同步的参数与机内一致，无需写入。','Transferable settings already match. No write needed.')}</p>`;
+   if(draft.phase==='uncertain')html+=`<p class="warning">${t('写入结果未确认，请先读取机内设置，勿直接重试。','Write unconfirmed. Read the camera before retrying.')}</p>`;
    const canShift=v.whiteBalance&&v.whiteBalance!=='Custom'&&v.wbRed!=null&&v.wbBlue!=null;
    if(canShift&&!Bodies.direct()&&!Bodies.isT3())html+=`<p class="note">${t('白平衡偏移请在相机上手动设置','Set the WB shift manually')} · R ${h(v.wbRed)} / B ${h(v.wbBlue)}</p>`;
-   if(canShift&&Bodies.isT3())html+=`<label class="share"><input id="shared" type="checkbox" ${state.shared?'checked':''}>${t('同步此白平衡模式的共享偏移','Include the shared WB shift')} · R ${h(v.wbRed)} / B ${h(v.wbBlue)}</label>
-   <p class="sub">${state.shared?t('同一白平衡模式下的其他档位也可能受影响。','Other slots with the same white balance mode may change.'):t('保留机内偏移，成色可能与配方不同。','Retaining camera shifts can alter the look.')}</p>`;
-   if(Bodies.isT3()&&conflict.length&&state.shared)html+=`<p class="warning">${t('白平衡偏移将同时影响','Shared shifts will affect')} ${conflict.join(', ')}</p>`;
+   if(canShift&&Bodies.isT3())html+=`<label class="share"><input id="shared" type="checkbox" ${shared?'checked':''} ${draft.phase==='uncertain'?'disabled':''}>${t('同步此白平衡模式的共享偏移','Include the shared WB shift')} · R ${h(v.wbRed)} / B ${h(v.wbBlue)}</label>
+   <p class="sub">${shared?t('同一白平衡模式下的其他档位也可能受影响。','Other slots with the same white balance mode may change.'):t('保留机内偏移，成色可能与配方不同。','Retaining camera shifts can alter the look.')}</p>`;
+   if(Bodies.isT3()&&conflict.length&&shared)html+=`<p class="warning">${t('白平衡偏移将同时影响','Shared shifts will affect')} ${conflict.join(', ')}</p>`;
    if(r.approximate||v.whiteBalance==='Custom'){
      html+=t(r.notesZH,r.notes).map(n=>`<p class="note">${h(n)}</p>`).join('');
    }
    if(r.secondSettings)html+=`<p class="note">${t('仅写入第一次曝光，另一次请手动完成。','Only the first exposure is sent. Set up the second manually.')}</p>`;
-   html+=button('preview',t('读取相机并预览更改','Read camera and preview changes')+icon('next',16),'','primary','id="preview"'+(Bodies.writable()?'':' disabled'));
- } else html+=`<p>${t('可以先在配方库打开一款配方，点击「分配到相机」，再选择左侧档位。','You can also open a recipe in the library, click Assign to camera and choose a slot here.')}</p>`;
- if(current)html+=`<h3>${t('机内现有设置','Current camera settings')}</h3>${params(current,['name',...controls])}`;
+   html+=button('preview',state.slot+' · '+t('读取并预览更改','Read and preview changes')+icon('next',16),'','primary','id="preview"'+(Bodies.writable()&&draft.phase!=='uncertain'?'':' disabled'));
+ }else if(!current?.recipeRef)html+=`<p class="sub">${t('先选择档位，再选择配方。每个档位可单独暂存，只有预览并确认后才会写入相机。','Select a bank and a recipe. Each bank has its own draft. Only the reviewed bank will be written after confirmation.')}</p>`;
+ if(current){
+   html+=`<h3>${state.slot} · ${t('机内现有设置','Current camera settings')}</h3>`;
+   if(current.recipeRef)html+=`<div class="bankCurrent">${icon('check',16)}${h(current.recipeRef.name)} · ${h(current.recipeRef.zh)}</div>`;
+   html+=params(current,['name',...controls]);
+ }
  return html;
 }
 function backupList(){
@@ -171,7 +188,7 @@ function backupList(){
 function camera(){
  let msg='';
  if(state.error)msg=`<div role="alert" class="warning">${h(state.error)}</div>`;
- if(state.success)msg=`<div class="note">${h(state.success)}</div>`;
+ if(state.success)msg=`<div class="note bankSuccess" role="status">${icon('check',17)}<span>${h(state.success)}</span></div>`;
  msg+=Bodies.panel();
  if(state.tab==='backups'){
    const unavailable=Bodies.model()?t('此机型暂不支持 USB 备份和恢复。','USB backup and restore are unavailable on this model.'):t('连接相机后显示对应备份。','Connect your camera to view matching backups.');
@@ -182,15 +199,15 @@ function camera(){
  $('#content').innerHTML=msg+`<div class="camera-layout">${slotList()}<div class="assign">${assignment()}<p class="sub disclaimer">${cameraNote()}</p></div></div>`;
 }
 function previewModal(p){
- const restore=state.tab==='backups';
- const title=restore?(Bodies.direct()?t('预览档位恢复','Review bank restore'):t('预览整机恢复','Preview full restore')):state.slot+' · '+h(byID(state.chosen)?.name)+'　'+h(byID(state.chosen)?.zh);
+ const restore=!p.target;
+ const title=restore?(Bodies.direct()?t('预览档位恢复','Review bank restore'):t('预览整机恢复','Preview full restore')):p.target.slot+' · '+h(p.target.name)+'　'+h(p.target.zh);
  const notices=t(p.warnings,p.warningsEN)||[];
  const diff=p.changes.map(c=>`<tr><th>${h(Shelf.label(c.field,state.lang))}</th><td>${h(Shelf.value(c.field,c.before,state.lang))}</td><td>${h(Shelf.value(c.field,c.after,state.lang))}</td></tr>`).join('');
  $('#overlay').innerHTML=`<div class="shade"></div><div class="modal review" role="dialog" aria-modal="true"><div class="modalhead">${button('dismiss',icon('close'),t('取消','Cancel'),'square')}<h2>${title}</h2></div>
- <div class="changes"><p>${t('尚未写入。请在 5 分钟内核对以下改动。','Nothing has been written. Review these changes within five minutes.')}</p>
+ <div class="changes"><p>${diff?t('尚未写入。请在 5 分钟内核对以下改动。','Nothing has been written. Review these changes within five minutes.'):''}</p>
  ${diff?`<table><thead><tr><th>${t('参数','Setting')}</th><th>${t('当前','Current')}</th><th>${t('写入后','Proposed')}</th></tr></thead><tbody>${diff}</tbody></table>`:`<p class="note">${t('设置已一致，无需写入。','No settings need to change.')}</p>`}
  ${notices.map(n=>`<p class="warning">${h(n)}</p>`).join('')}</div>
- <div class="modalfoot">${button('dismiss',t('取消','Cancel'),'','secondary')}
+ <div class="modalfoot">${button('dismiss',diff?t('取消','Cancel'):t('关闭','Close'),'','secondary')}
  ${p.token&&diff?button('commit',restore?(Bodies.direct()?t('恢复配方档位…','Restore recipe banks…'):t('恢复整份设置…','Restore all settings…')):t('确认并写入…','Write to camera…'),'','primary'):''}</div></div>`;
 }
 function render(reset=true){
@@ -204,8 +221,20 @@ function render(reset=true){
  if(state.preview)previewModal(state.preview);
 }
 function usb(action,params={}){
- if(state.busy)return;
- if(!Bodies.transferable())return;
+ if(state.busy||!Bodies.transferable())return;
+ let target=null;
+ if(action==='preview'){
+    target=Banks.target();
+    if(!target||!Bodies.writable()||Banks.draft().phase==='uncertain')return;
+    const {slot,id,shared}=target;
+    params={slot,id,shared};
+ }else if(action==='commit'){
+    if(!state.preview?.token)return;
+    target=state.preview.target;
+ }
+ // Keep the recipe and slot that actually issued the request. Neither keyboard
+ // changes nor a background catalog refresh can retitle an in-flight write.
+ state.request={model:Bodies.model(),target};
  state.busy=action;state.error='';state.success='';
  const label=action==='commit'?t('正在写入并回读，请勿断开相机…','Writing and verifying. Do not disconnect…'):
   action==='backups'?t('读取备份列表…','Loading backups…'):t('正在读取相机设置…','Reading camera settings…');
@@ -213,29 +242,56 @@ function usb(action,params={}){
  post(action,params);
 }
 window.usbResult=function(result){
- const action=state.busy;
- state.busy='';$('#status').hidden=true;
+ const action=state.busy, request=state.request, target=request?.target;
+ if(!action)return;
+ state.request=null;state.busy='';$('#status').hidden=true;
+ if(!request||request.model!==Bodies.model()||result.model&&result.model!==request.model)result={ok:false,code:'changed'};
  if(result.code==='cancel')return;
  state.preview=null;
+ const bank=target&&result.slots?.find(s=>s.slot===target.slot);
+ const name=target&&[target.slot,target.name,target.zh].filter(Boolean).join(' · ');
+ if(result.ok&&action==='commit'&&(result.verified!==true||!result.slots?.length||(target&&(!bank||(bank.recipeRef&&bank.recipeRef.id!==target.id))))){
+    result={ok:false,code:'uncertain',error:'未收到完整的回读结果。请重新读取机内设置，勿直接重试。',errorEN:'Incomplete verification. Read the camera before retrying.'};
+ }
  if(!result.ok){
     if(action!=='backups')state.device=null;
     if(result.code==='changed'){
        if(action==='commit')state.error=t('连接发生变化，无法确认写入结果。请重新连接并读取机内设置，勿直接重试。','The connection changed. The write could not be verified. Reconnect and read the camera before trying again.');
        else if(state.tab==='backups'&&Bodies.transferable())usb('backups');
-    }else state.error=t(result.error,result.errorEN)||result.error;
+    }else{
+       if(target)Banks.mark(target,action==='commit'?'uncertain':'failed');
+       state.error=(name?name+' · ':'')+(t(result.error,result.errorEN)||result.error||t('相机操作失败。','Camera operation failed.'));
+    }
  }else if(action==='backups')state.backups=Bodies.transferable()?result.backups:[];
  else {
     state.device=result;
     if(result.firmware)state.connection.firmware=result.firmware;
+    if(action==='commit'&&!target){
+       Banks.reset();
+       state.pendingRecipe=null;
+    }
+    // A new camera snapshot can change shared white balance in other banks.
+    // An old no-change preview is no longer proof of a match.
+    for(const s of result.slots||[]){
+       const d=Banks.draft(s.slot);
+       if(d&&(d.phase==='same'||action==='read'))d.phase='pending';
+    }
     if(action==='read'||action==='commit'){
         state.tab='slots';
-        state.success=action==='read'?Bodies.range()+t(' 已读取，备份已保存到本机。',' read and backed up on this Mac.'):
-         t('已写入，回读核对通过。请在机内重新选择档位并检查参数。','Write verified. Reselect the slot and check the settings on your camera.');
-    }else state.preview=result;
+        if(action==='read')state.success=Bodies.range()+t(' 已读取，备份已保存到本机。',' read and backed up on this Mac.');
+        else if(target){
+           Banks.verified(target,bank);
+           state.success=name+t(' 已写入，回读已核对。请在相机上重新选择该档位。',' saved and verified. Reselect this bank on the camera.');
+        }else state.success=t('备份已恢复，回读已核对。','Backup restored and verified.');
+    }else{
+       if(target)Banks.mark(target,bank&&result.changes?.length===0&&!result.token?'same':'pending');
+       state.preview={...result,target};
+    }
  }
  render();
 };
 function navigate(view,tab='slots'){
+ if(view!=='camera'&&Bodies.transferable())state.pendingRecipe=null;
  Object.assign(state,{view,tone:'all',source:'all',query:'',detail:null,error:'',success:'',zoom:false,tab});
  render();
 }
@@ -276,13 +332,15 @@ document.addEventListener('click',event=>{
  case 'rescan':post('rescan');break;
  case 'browseModel':if(Bodies.model()){state.body='USB';remember()}navigate('all');break;
  case 'clearFilters':state.body='all';remember();navigate('all');break;
- case 'assign':if(!Bodies.canUse(byID(id)))break;state.chosen=id;state.shared=true;navigate('camera');break;
- case 'slot':state.slot=value;state.success='';state.error='';render(false);break;
+ case 'assign':if(!Bodies.canUse(byID(id)))break;state.pendingRecipe=id;navigate('camera');break;
+ case 'slot':Banks.select(value);render(false);break;
+ case 'cancelAssign':state.pendingRecipe=null;render(false);break;
+ case 'clearDraft':Banks.choose('');render(false);break;
  case 'read':usb('read');break;
  case 'camtab':state.tab=value;state.success=state.error='';render();if(value==='backups')usb('backups');break;
  case 'finder':post('finder');break;
  case 'restore':usb('restorePreview',{backup:file});break;
- case 'preview':usb('preview',{slot:state.slot,id:state.chosen,shared:state.shared});break;
+ case 'preview':usb('preview');break;
  case 'dismiss':state.preview=null;render(false);break;
  case 'commit':usb('commit',{token:state.preview.token});break;
  }
@@ -296,8 +354,13 @@ document.addEventListener('change',({target:el})=>{
  }
  if(el.id==='source'){state.source=el.value;render()}
  if(el.id==='sort'){state.sort=el.value;remember();render()}
- if(el.id==='choose'){state.chosen=el.value;state.shared=true;state.error=state.success='';render(false)}
- if(el.id==='shared'){state.shared=el.checked;render(false)}
+ if(el.id==='choose'||el.id==='shared'){
+   if(state.busy||state.preview){render(false);return}
+   if(!Bodies.transferable()){state.pendingRecipe=el.value;state.error=state.success=''}
+   else if(el.id==='choose')Banks.choose(el.value);
+   else if(Banks.draft()?.phase!=='uncertain')Banks.choose(Banks.draft()?.id,el.checked);
+   render(false);
+ }
 });
 document.addEventListener('input',({target:el})=>{
  if(el.id==='search'){state.query=el.value;gallery();$('#content').scrollTop=0}

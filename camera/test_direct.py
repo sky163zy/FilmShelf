@@ -148,6 +148,22 @@ class DirectTests(unittest.TestCase):
                 self.assertEqual(result['ok'], version == floor, result)
                 self.assertFalse(self.link.writes)
 
+    def test_visible_readback_matches_local_name_independently_of_ptp_label(self):
+        ref = dict(id='long-title', name='A Very Long Recipe Title For Direct Transfer', zh='长名称测试')
+        p = self.call('preview', slot='C2', recipe=recipe() | ref)
+        self.assertNotIn('recipeRef', p['slots'][1])
+        result = self.commit(p)
+        self.assertEqual(ref, result['slots'][1].get('recipeRef'))
+        self.assertNotEqual(ref['name'], result['slots'][1]['name'])
+        self.assertEqual(ref, self.call('read')['slots'][1]['recipeRef'])
+        self.assertEqual(ref, self.call('preview', slot='C4', recipe=recipe())['slots'][1]['recipeRef'])
+        with patch.object(self.link, 'serial', 'OTHER'):
+            self.assertNotIn('recipeRef', self.call('read')['slots'][1])
+        self.link.banks[2][0xD19A] = 1
+        self.assertNotIn('recipeRef', self.call('read')['slots'][1])
+        restored = self.commit(self.call('restorePreview', backup=result['backup']))
+        self.assertFalse(any('recipeRef' in slot for slot in restored['slots']))
+
     def test_dependencies_and_guards(self):
         bank = self.link.banks[1]
         bank.update({0xD191: 2, 0xD19A: 2, 0xD19B: 65533})

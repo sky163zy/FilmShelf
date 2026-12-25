@@ -61,6 +61,7 @@ const Bodies=(()=>{
    let text;
    if(transferable()){
      text=state.device?t('显示上次读取的档位。写入前会重新核对机身和设置。','Showing the last snapshot. Body and settings are rechecked before writing.'):guide();
+     if(state.device?.checksumMode==='relative')text=t('两次读取一致。此机身使用实验性增量校验，写入前请用富士官方工具备份并核对各档参数。','Both reads matched. This camera uses experimental relative checksums. Back up with the official tool and check all banks first.');
      if(!writable())text+=t(' 当前固件仅支持读取。',' Read-only on this firmware.');
      if(direct()){
        text+=t(' 读取时会依次切换档位并尝试切回原档，仅备份可读的配方参数。',' Reading cycles through banks and attempts to restore the active bank. Only accessible recipe fields are backed up.');
@@ -75,11 +76,11 @@ const Bodies=(()=>{
      text=t('请只保留一台富士相机连接。已暂停档位读写，断开多余设备后会自动识别。','Connect one Fujifilm camera at a time. Slot transfers are paused until extra devices are disconnected.');
    }else if(state.connection.status==='unknown'){
      text=state.connection.reason==='interpreter'?t('缺少内置 USB 组件，请重新安装完整应用。','Bundled USB component missing. Reinstall the complete app.'):
-       t('设备未提供可用的机型信息，或正被其他软件占用。请关闭其他相机软件，检查 USB 连接模式后重新识别。','The device did not report a model or is in use. Close other camera software, check USB mode and rescan.');
+       t('未识别机型，请断开数据线。','Unknown camera. Unplug the USB cable. ')+guide();
    }else if(state.connection.status==='identifying'){
      text=t('正在通过 USB 查询机型，不读取相机设置。','Requesting the camera model over USB. Settings are not accessed.');
    }else{
-     text=t('用 USB 数据线连接相机并开机。应用会自动识别型号，不会自动读取或改动档位。','Connect your camera with a USB data cable and turn it on. Automatic detection leaves slots untouched.');
+     text=guide()+t(' 自动识别机型不会读取或改动档位。',' Automatic detection leaves slots untouched.');
    }
    return `<section class="instructions cameraInfo" data-status="${state.connection.status}" aria-live="polite">
      <div class="cameraLine">${icon('camera',22)}<h2>${h(title)}</h2>${connected?`<span>${status()}</span>`:''}<small>${h(label)}</small></div>
@@ -144,7 +145,7 @@ const Bodies=(()=>{
    return '';
  }
  function pending(){
-   const r=byID(state.chosen);
+   const r=byID(state.pendingRecipe);
    if(!r||!connectedMatch(r)||(!model()&&!Shelf.supports(r,activeModel())))return '';
    return `<div class="pending"><img src="${photo(r)}" alt=""><div><small>${t('已选配方','Selected recipe')}</small>
       <h3>${h(r.name)} · ${h(r.zh)}</h3>${button('detail',t('查看参数','View settings'),'','source',`data-id="${r.id}"`)}</div></div>`;
@@ -156,13 +157,13 @@ const Bodies=(()=>{
  }
  function overview(){
    const compatible=state.rows.filter(connectedMatch);
-   const selected=compatible.find(r=>r.id===state.chosen);
+   const selected=compatible.find(r=>r.id===state.pendingRecipe);
    const note=menuNote(selected,model());
    const keys=menuKeys(model());
    const manual=s=>params(s,[...keys,...Shelf.shooting]);
    return `<section class="camRecipes"><div class="sectionLine"><h2>${t('适用配方','Compatible recipes')} · ${compatible.length}</h2>
       ${compatible.length?button('browseModel',t('在胶片库查看','Browse in library')+icon('next',15),'','secondary'):''}</div>
-      ${compatible.length?select('choose',[[ '',t('选择配方查看参数','Choose a recipe')],...compatible.map(r=>[r.id,r.name+' · '+r.zh])],state.chosen,t('选择配方','Recipe')):`<p>${t('当前资料库暂未确认这款机型的适配配方。','No verified matches for this camera.')}</p>`}
+      ${compatible.length?select('choose',[[ '',t('选择配方查看参数','Choose a recipe')],...compatible.map(r=>[r.id,r.name+' · '+r.zh])],state.pendingRecipe,t('选择配方','Recipe')):`<p>${t('当前资料库暂未确认这款机型的适配配方。','No verified matches for this camera.')}</p>`}
       ${selected?pending():''}
       ${note?`<p class="note">${h(note)}</p>`:''}
       ${selected?manual(Shelf.settingsFor(selected,model())):''}
@@ -172,10 +173,50 @@ const Bodies=(()=>{
  return {model,profile,count,range,direct,transferable,writable,eligible,canUse,menuKeys,connectedMatch,activeModel,isT20,isT3,actionLabel,footnote,footer,toolbar,panel,filterMenu,explanation,badge,overview,pending,noDevice};
 })();
 
+// Local edits belong to one bank of this USB connection. A camera snapshot
+// is replaced on every read and never borrowed from another bank or device.
+const Banks=(()=>{
+ const drafts=new Map();
+ const current=(key=state.slot)=>state.device?.slots?.find(s=>s.slot===key);
+ const draft=(key=state.slot)=>drafts.get(key);
+ const incoming=()=>Bodies.eligible(byID(state.pendingRecipe))?byID(state.pendingRecipe):null;
+ function choose(id,shared=true){
+   if(Bodies.eligible(byID(id)))drafts.set(state.slot,{id,shared,phase:'pending'});
+   else drafts.delete(state.slot);
+   state.error=state.success='';
+ }
+ function select(key){
+   state.slot=key;
+   const next=incoming();
+   if(next){choose(next.id);state.pendingRecipe=null}
+   state.error=state.success='';
+ }
+ function target(){
+   const d=draft(),r=byID(d?.id);
+   if(!Bodies.eligible(r))return null;
+   return {slot:state.slot,id:r.id,shared:d.shared,name:r.name,zh:r.zh};
+ }
+ function mark(target,phase){
+   const d=draft(target?.slot);
+   if(d&&target&&d.id===target.id)d.phase=phase;
+ }
+ function verified(target,bank){
+   const {id,name,zh}=target;
+   // A full label may not fit on the body. The driver can also return it
+   // after reconnecting once the complete bank has been checked again.
+   bank.recipeRef={id,name,zh};
+   drafts.delete(target.slot);
+ }
+ const reset=()=>drafts.clear();
+ return {current,draft,incoming,choose,select,target,mark,verified,reset};
+})();
 window.cameraChanged=function(connection){
+ Banks.reset();
+ state.request=null;
+ if(Bodies.model())state.pendingRecipe=null;
  const changed=state.connection.model!==connection.model||state.connection.firmware!==connection.firmware;
  state.connection=connection;
- if(changed||Number(state.slot.slice(1))>Bodies.count())state.slot='C1';
+ state.slot='C1';
  state.device=null;
  state.preview=null;
  state.backups=[];

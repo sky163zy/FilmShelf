@@ -207,7 +207,21 @@ class Camera:
             ptp.restore_backup(session, data)
 
 
-def validate(data, cat=CAT):
+def checksum_offset(data):
+    """Difference between the body's additive u16 and the catalogue's fixed sum."""
+    at = blob.CHECKSUM_AT
+    return (int.from_bytes(data[at:at+2], 'little') - blob.checksum(data)) & 0xffff
+
+
+def patch_checksum(data, offset):
+    # Equivalent to the byte delta in https://github.com/p5k369/grawji/pull/112
+    # stored(fresh) + sum(target) - sum(fresh), using the same exclusions.
+    at = blob.CHECKSUM_AT
+    value = (blob.checksum(data) + offset) & 0xffff
+    return data[:at] + value.to_bytes(2, 'little') + data[at+2:]
+
+
+def validate(data, cat=CAT, offset=0):
     model = cat.camera
     require(legacy.same_model(legacy.header(data), model), 'layout',
             f'备份与 {model} 机身型号不符，已停止。', 'Unexpected backup header or model.')
@@ -215,16 +229,48 @@ def validate(data, cat=CAT):
             f'{model} 备份为 {len(data)} 字节，与已知格式 {cat.blob_size} 字节不符，已停止。',
             f'{model} returned {len(data)} bytes. Expected {cat.blob_size}. Transfer stopped.')
     if model not in legacy.THIRD:
-        require(data == blob.with_checksum(data), 'checksum', '备份校验失败，已停止。', 'Invalid backup checksum.')
+        require((not offset or cat is CAT) and checksum_offset(data) == offset,
+                'checksum', '备份校验失败，已停止。', 'Invalid backup checksum.')
 
 
-def snapshot(data, cat=CAT):
-    validate(data, cat)
+def check_relative_fields(data, values):
+    """Require a coherent layout even for banks other than the one being edited."""
+    invalid = ('checksum', '无法确认 X-T3 档位结构，已停止。', 'Unable to confirm the X-T3 bank layout.')
+    require(not any(isinstance(v, catalogue.Unknown) for v in values.values()), *invalid)
+    for slot in SLOTS:
+        offsets = (i for k in values if k.startswith(slot+'.') and k != slot+'.name'
+                   for i in catalogue.offsets(CAT, k))
+        require(any(data[i] for i in offsets), *invalid)
+        field = catalogue.offsets(CAT, slot+'.name')
+        name, end, _ = data[field.start:field.stop].partition(b'\0')
+        require(end and all(32 <= c < 127 for c in name), *invalid)
+
+
+def snapshot(data, cat=CAT, offset=0):
+    validate(data, cat, offset)
     try:
-        return legacy.checked_fields(cat, data)
+        values = legacy.checked_fields(cat, data)
     except ValueError:
         raise Failure('layout', f'{cat.camera} 有无法识别的档位参数，无法确认结构，已停止改写。',
                       'Unrecognized bank parameters. Cannot validate this layout for writing.')
+    if offset:
+        check_relative_fields(data, values)
+    return values
+
+
+def live_snapshot(camera, fresh, cat):
+    """Only fresh USB reads may establish an X-T3 checksum baseline."""
+    try:
+        return snapshot(fresh, cat), 0
+    except Failure as fault:
+        if (fault.payload['code'] != 'checksum' or cat is not CAT or type(camera) is not Camera
+                or camera.model != 'X-T3' or camera.firmware != '5.11' or not camera.body):
+            raise
+    # Camera.connect rechecks body, firmware and model in every new PTP session.
+    require(camera.read() == fresh, 'checksum', '两次 USB 读取的相机设置不一致，已停止。',
+            'Two live USB reads of the camera settings differed. Stopped.')
+    offset = checksum_offset(fresh)
+    return snapshot(fresh, cat, offset), offset
 
 
 def text(value):
@@ -411,10 +457,12 @@ def save(path, data):
 BACKUP = re.compile(r'\d{8}-\d{6}-\d{6}_(?:read|before|verified|check)_[0-9a-f]{16}\.bin')
 
 
-def backup(root, camera, data, kind):
+def backup(root, camera, data, kind, offset=0):
     name = datetime.now().strftime('%Y%m%d-%H%M%S-%f') + f'_{kind}_{digest(data)[:16]}.bin'
     save(root / name, data)
     record = dict(model=getattr(camera, 'model', 'X-T3'), body=camera.body, firmware=camera.firmware, sha256=digest(data))
+    if offset:
+        record.update(checksumMode='relative', checksumOffset=offset)
     meta = (root / name).with_suffix('.json')
     raw = json.dumps(record).encode()
     save(meta, raw)
@@ -422,7 +470,7 @@ def backup(root, camera, data, kind):
     return name
 
 
-def load_backup(root, camera, name, fresh, cat=CAT):
+def load_backup(root, camera, name, fresh, cat=CAT, offset=0):
     require(isinstance(name, str) and BACKUP.fullmatch(name), 'backup', '备份文件名无效。', 'Invalid backup name.')
     raw = root / name
     meta = raw.with_suffix('.json')
@@ -431,16 +479,22 @@ def load_backup(root, camera, name, fresh, cat=CAT):
             '备份文件不完整，请选择其他备份。', 'Incomplete backup. Choose another file.')
     data = raw.read_bytes()
     record = json.loads(meta.read_bytes())
-    validate(data, cat)
     require(record.get('sha256') == digest(data) and name.endswith(digest(data)[:16] + '.bin'),
             'backup', '备份内容已改变，不能用于恢复。', 'This backup has changed and cannot be restored.')
-    require(record.get('model', 'X-T3') == cat.camera and record.get('body') == camera.body and record.get('firmware') == camera.firmware
+    # Only pre-1.3 standard X-T3 backups may omit the model identifier.
+    require(record.get('model', None if offset else 'X-T3') == cat.camera
+            and record.get('body') == camera.body and record.get('firmware') == camera.firmware
             and data[0x34:0x48] == fresh[0x34:0x48], 'body',
             '只能恢复本机当前固件的备份。', 'Choose a backup from this same body and firmware.')
+    # Use the independently established live value, never a value supplied by a file.
+    require(record.get('checksumMode') == ('relative' if offset else None)
+            and type(record.get('checksumOffset', 0)) is int and record.get('checksumOffset', 0) == offset,
+            'checksum', '备份校验基准与当前机身不符。', 'Backup checksum baseline differs from the camera.')
+    snapshot(data, cat, offset)
     return data
 
 
-def plan(root, camera, request, fresh, before, cat=CAT):
+def plan(root, camera, request, fresh, before, cat=CAT, offset=0):
     zh, en = [], []
 
     def warn(a, b):
@@ -449,20 +503,22 @@ def plan(root, camera, request, fresh, before, cat=CAT):
 
     restore = request.get('action') == 'restorePreview'
     if restore:
-        data = load_backup(root, camera, request.get('backup'), fresh, cat)
+        data = load_backup(root, camera, request.get('backup'), fresh, cat, offset)
         # Keep live counters, flags, and the current USB header. Include all other settings.
         merged = bytearray(data)
         for i in cat.volatile:
             merged[i] = fresh[i]
-        target = bytes(merged) if cat.camera in legacy.THIRD else blob.with_checksum(bytes(merged))
-        after = snapshot(target, cat)
+        target = bytes(merged) if cat.camera in legacy.THIRD else patch_checksum(bytes(merged), offset)
+        after = snapshot(target, cat, offset)
         changed = {k: v for k, v in after.items() if before[k] != v}
         warn('将恢复整份相机设置，包含其他档位和拍摄设置。', 'Restores the full backup, including other slots and shooting settings.')
     else:
         require(request.get('action') == 'preview', 'action', '请求类型无效。', 'Invalid action.')
         changed = recipe_patch(request, before, warn, cat)
         target = legacy.patch(cat, fresh, changed)
-        checked = snapshot(target, cat)
+        if offset:
+            target = patch_checksum(target, offset)
+        checked = snapshot(target, cat, offset)
         allowed = {o for k in changed for o in catalogue.offsets(cat, k)}
         require(all(checked[k] == v for k, v in changed.items())
                 and set(changes_in(fresh, target, cat)) <= allowed,
@@ -487,6 +543,8 @@ def plan(root, camera, request, fresh, before, cat=CAT):
         labels = '、'.join(LABELS[k] for k in unverified)
         warn(f'以下参数的写入效果仍须实机核对。{labels}',
              'Check these experimental fields on the camera. ' + ', '.join(unverified))
+    if offset:
+        unverified.append('checksum')
     if cat.camera != 'X-T3':
         warn(f'{cat.camera} 适配仍需真机验证。请先核对 C1–C7 当前参数。如不一致，请取消。',
              f'{cat.camera} support is experimental. Confirm the current C1–C7 values on your camera before proceeding.')
@@ -495,31 +553,80 @@ def plan(root, camera, request, fresh, before, cat=CAT):
     return target, dict(changes=changes, warnings=zh, warningsEN=en, unverified=unverified)
 
 
-def state(camera, values, name='', **extra):
+def recipe_refs(root, body, result, plan=None):
+    """Decorate UI snapshots only. Never mix local labels into backup or PTP data."""
+    if not body:
+        return result
+
+    def fingerprint(*values):
+        return digest(json.dumps(values, sort_keys=True, separators=(',', ':')).encode())
+
+    assigned = plan if (result.get('verified') is True and plan and plan.get('action') == 'preview') else {}
+    for row in result['slots']:
+        slot = row['slot']
+        key = fingerprint('recipe-v1', body, result['model'], result['firmware'], slot)
+        path = root / f'.recipe-{key}.json'
+        writing = slot == assigned.get('slot')
+        try:
+            if writing:
+                recipe = assigned['recipe']
+            else:
+                if path.is_symlink() or not path.is_file() or path.stat().st_size > 8192:
+                    continue
+                record = json.loads(path.read_bytes())
+                recipe = record['recipeRef']
+            ref = {k: recipe[k] for k in ('id', 'name', 'zh')}
+            if not all(isinstance(v, str) and 0 < len(v) <= 256 and v.isprintable() for v in ref.values()):
+                continue
+            if not re.fullmatch('[a-z0-9][a-z0-9-]{0,149}', ref['id']):
+                continue
+            # Include the complete visible bank (including shared WB shifts),
+            # body scope and label so a stale or damaged record cannot match.
+            stamp = fingerprint(key, row, ref)
+            if writing:
+                row['recipeRef'] = ref
+                save(path, json.dumps(dict(recipeRef=ref, stamp=stamp)).encode())
+            elif record['stamp'] == stamp:
+                row['recipeRef'] = ref
+        except (OSError, ValueError, TypeError, KeyError, RecursionError):
+            # Cache failures must never turn a verified USB write into a retry.
+            continue
+    return result
+
+
+def state(camera, values, name='', *, offset=0, **extra):
     model=getattr(camera, 'model', 'X-T3')
+    if offset:
+        extra['checksumMode'] = 'relative'
+        extra['warnings'].append('两次读取一致，但机身校验值与标准公式不同。增量校验为实验功能，请先用官方工具备份并核对所有档位。')
+        extra['warningsEN'].append('Two USB reads matched, but the camera checksum differs from the standard formula. '
+                                   'Relative checksums are experimental. Back up with the official tool and check all banks.')
     return dict(model=model, firmware=camera.firmware, slots=slots(values,PROFILES[model]), backup=name,
                 activeSlot=text(values.get('current.slot_index','')), writable=legacy.writable(model,camera.firmware), **extra)
 
 
-def verified_write(root, camera, fresh, target, cat=CAT):
-    original = backup(root, camera, fresh, 'before')
+def verified_write(root, camera, fresh, target, cat=CAT, offset=0):
+    original = backup(root, camera, fresh, 'before', offset)
     try:
         camera.write(target)
         actual = camera.read()
-        after = snapshot(actual, cat)
+        if offset:
+            require(camera.read() == actual, 'checksum', '两次回读结果不一致。', 'The two verification reads differ.')
+        # Never learn a new checksum basis from the post-write response.
+        after = snapshot(actual, cat, offset)
         if changes_in(actual, target, cat):
-            readback = backup(root, camera, actual, 'check')
+            readback = backup(root, camera, actual, 'check', offset)
             raise Failure('mismatch', f'回读结果与预期不符，请检查机内设置。写入前备份为 {original}。',
                           f'Read-back differs from the intended settings. Check the camera. Previous backup: {original}.',
                           backup=original, readback=readback)
-        restored = backup(root, camera, actual, 'verified')
+        restored = backup(root, camera, actual, 'verified', offset)
     except Exception as exc:
         if isinstance(exc, Failure) and exc.payload['code'] == 'mismatch':
             raise
         raise Failure('uncertain', f'未能完成写入或回读。请检查相机，勿重复写入。原备份为 {original}。',
                       f'Could not confirm the write. Check the camera before retrying. Previous backup: {original}.',
                       backup=original) from exc
-    return state(camera, after, original, verified=True, readback=restored, warnings=[], warningsEN=[])
+    return state(camera, after, original, offset=offset, verified=True, readback=restored, warnings=[], warningsEN=[])
 
 
 def transfer(root, camera, request):
@@ -541,7 +648,7 @@ def transfer(root, camera, request):
         require(user_plan.get('model','X-T3') == model, 'model','预览属于其他机型。','Preview belongs to another camera model.')
     fresh = camera.read()
     try:
-        before = snapshot(fresh, cat)
+        before, offset = live_snapshot(camera, fresh, cat)
     except Failure as fault:
         # Keep an unmodified diagnostic copy on explicit read only, never
         # offer it as a restorable snapshot if this codec cannot validate it.
@@ -558,29 +665,34 @@ def transfer(root, camera, request):
         if not legacy.writable(model,camera.firmware):
             warnings = [f'{model} 固件 {camera.firmware} 仅支持读取。']
             warnings_en = [f'{model} firmware {camera.firmware} is read-only.']
-        return state(camera, before, backup(root, camera, fresh, 'read'), warnings=warnings, warningsEN=warnings_en)
+        result = state(camera, before, backup(root, camera, fresh, 'read', offset), offset=offset,
+                       warnings=warnings, warningsEN=warnings_en)
+        return recipe_refs(root, camera.body, result)
     require(legacy.writable(model,camera.firmware), 'firmware',
             f'{model} 固件 {camera.firmware} 未开放写入。', f'{model} firmware {camera.firmware} is read-only.')
     if action == 'commit':
         pending.unlink()  # Single-use preview, even if a write fails.
-        require(rec['body'] == camera.body and rec.get('firmware') == camera.firmware and rec['base'] == stable_digest(fresh, cat), 'drift',
+        require(rec['body'] == camera.body and rec.get('firmware') == camera.firmware
+                and rec.get('checksumOffset', 0) == offset and rec['base'] == stable_digest(fresh, cat), 'drift',
                 '相机或设置在预览后有变动，请重新预览。', 'Camera or settings changed. Preview again.')
-        target, report = plan(root, camera, user_plan, fresh, before, cat)
+        target, report = plan(root, camera, user_plan, fresh, before, cat, offset)
         require(rec['target'] == stable_digest(target, cat) and changes_in(fresh, target, cat), 'drift',
                 '预览与准备写入的内容不符，请重新预览。', 'The result differs from your preview. Preview again.')
         require(not report['unverified'] or request.get('allowUnverified') is True, 'experimental',
                 '请先确认仍须实机核对的字段。', 'Confirm the experimental fields before writing.')
-        return verified_write(root, camera, fresh, target, cat)
+        result = verified_write(root, camera, fresh, target, cat, offset)
+        return recipe_refs(root, camera.body, result, user_plan)
 
     pending.unlink(missing_ok=True)
-    target, report = plan(root, camera, request, fresh, before, cat)
+    target, report = plan(root, camera, request, fresh, before, cat, offset)
     token = ''
     if report['changes']:
         info = json.dumps(dict(created=time.time(), nonce=secrets.token_hex(16), request=request,
-                               base=stable_digest(fresh, cat), body=camera.body, firmware=camera.firmware, target=stable_digest(target, cat))).encode()
+                               base=stable_digest(fresh, cat), body=camera.body, firmware=camera.firmware,
+                               checksumOffset=offset, target=stable_digest(target, cat))).encode()
         save(pending, info)
         token = digest(info)
-    return state(camera, before, token=token, **report)
+    return recipe_refs(root, camera.body, state(camera, before, offset=offset, token=token, **report))
 
 
 def run(request, root=ROOT, camera=None):

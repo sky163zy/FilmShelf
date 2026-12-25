@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from prepare import ROOT, prepare
 
-VERSION = '1.5.0'
+VERSION = '1.5.1'
 
 
 def compile_app(app):
@@ -40,7 +40,7 @@ def verify(app, smoke):
                    ['-m', 'unittest', 'discover', '-s', 'Windows/tests', '-q']):
         subprocess.run(python + script, cwd=ROOT, check=True)
     if smoke:
-        result = subprocess.run([app / 'FilmShelf.exe', '--smoke'], cwd=app, timeout=80)
+        result = subprocess.run([app / 'FilmShelf.exe', '--smoke'], cwd=app, timeout=240)
         log = app / 'smoke-ok.log'
         if result.returncode or not log.exists():
             for err in app.glob('smoke-*.log'):

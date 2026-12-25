@@ -4,6 +4,8 @@
 
 [下载发行版](https://github.com/sky163zy/FilmShelf/releases) · [Windows 指南](Windows/README.md) · [USB 机型与限制](camera/README.md) · [配方来源与署名](docs/SOURCES.md) · [免责声明](docs/DISCLAIMER.md)
 
+> **连接相机前**　请先在相机的「连接设定 → 连接模式」中将 USB 模式设为「USB RAW 转换／备份恢复」，再用数据线直连电脑。如果已连接，请在没有读写任务时拔下数据线，设置后重新连接。关闭其他占用相机的软件，再打开「我的相机」。
+
 ## 从 Fuji X Weekly 获取公开配方
 
 1. 在左栏打开 **获取公开配方**，点击 **一键获取**。应用读取 [Fuji X Weekly 配方目录](https://fujixweekly.com/recipes/)，在本机提取公开设置、作者、原文链接和代表样片，无需登录。订阅文章中未公开的参数会被跳过。
@@ -25,6 +27,13 @@
 
 **先备份，再写入。** X-T2、X-T20、X-T3 等机型的 C1–C7 通过整份机身设置传输，恢复可能覆盖其他改动。X-T20 可能忽略自定义设置。其余部分机型采用[逐档通信](camera/DIRECT.md)。具体固件、驱动与机身仍需实测。请先用官方工具另存备份。读数与机内不符时停止操作。
 
+### 自定义档位和状态
+
+- 在「我的相机 → 配方」中先点档位再选配方。也可以从配方详情点「分配到相机」，再点目标档位。每个档位独立保留配方选择和共享偏移开关。切换档位不会写入相机。「撤销选择」只取消这一档的草稿。重新识别、断开连接或退出应用会丢弃临时选择。
+- 「待写入」表示只在电脑上选好了配方。预览和两次确认都针对当前档位。X-T3 同一白平衡模式的偏移由机身共享，若只想改当前档位，可关闭共享偏移同步。请留意预览中需手动设置的参数。
+- 「已读取」显示上次读取的机内名称，未命名时显示基础胶片模拟。「参数一致」表示可同步字段已经匹配，未执行写入。「已核对」表示写入后回读通过，或此次读取与本机已核对的记录一致。若提示「写入未确认」，先重新读取并核对机内设置，勿直接重试。
+- 完整配方名称保存在本机。重新连接后点击「读取并备份」，仅当机身、固件、档位和参数匹配时显示对应记录。其他软件或手动设置的档位不根据基础胶片模拟猜测配方名。
+
 ## 公开版内容和出处
 
 公开版自带 **8 套 FilmShelf 原创示例**、双语说明和程序生成的配色示意图，可完全离线使用。感谢 Ritchie Roesch 及 [Fuji X Weekly](https://fujixweekly.com/recipes/) 的配方作者、摄影师。
@@ -35,7 +44,7 @@ FilmShelf 为独立项目，与 FUJIFILM、Fuji X Weekly 和各配方作者无�
 
 ## 构建公开版
 
-Windows 10 / 11 x64 需要 Python 3.9 及以上、.NET Framework 4.8 和 WebView2 运行时。将 ZIP 完整解压后启动 `FilmShelf.exe`。详见 [Windows 构建与测试说明](Windows/README.md)。
+Windows 10 / 11 x64 需要 Python 3.9 及以上、.NET Framework 4.8 和 WebView2 运行时。双击 MSI 安装，或将 ZIP 完整解压后启动 `FilmShelf.exe`。详见 [Windows 构建与测试说明](Windows/README.md)。
 
 ```powershell
 python Windows/build.py --smoke
@@ -53,5 +62,7 @@ Apple 芯片 Mac 需要 Xcode 命令行工具和 python.org 的 Python 3.14 univ
 FilmShelf is an independent offline desktop app for Windows x64 and Apple silicon Macs. Browse eight original bilingual examples, filter by camera, compare simulated looks against your RAW files and export JPEGs in batches. The [bibliography](docs/SOURCES.md) links to the original articles and credits their creators. Third-party photos, articles, translations and recipe databases are excluded from the public distribution.
 
 Use **Get recipes → Download all** to save publicly accessible Fuji X Weekly settings and a representative sample locally. Select **Include all identifiable article photos** to fetch additional images. Use **Check for updates** for incremental refreshes or to resume. Bilingual parameter summaries are generated locally. Photos and articles belong to their creators. Respect the source site's terms and do not redistribute downloaded material.
+
+Before connecting the camera, set Connection Setting → Connection Mode to USB RAW CONV./BACKUP RESTORE. Then connect it directly to your computer with a USB data cable.
 
 Experimental USB support depends on the model, firmware and driver. Some cameras receive a complete settings backup. Save an independent backup first, compare displayed values with the camera and read the [disclaimer](docs/DISCLAIMER.md) before writing. FilmShelf has no affiliation with FUJIFILM or Fuji X Weekly.

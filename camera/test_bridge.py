@@ -25,6 +25,20 @@ def fixture():
     return data
 
 
+def shifted(data, shift):
+    out = bytearray(data)
+    out[176:178] = ((b.blob.checksum(data) + shift) % 65536).to_bytes(2, 'little')
+    return bytes(out)
+
+
+def relative_fixture(shift=1401):
+    """Only the simulated PTP cable provides the live, double-read baseline."""
+    defaults = {'image.aspect': '3:2'}
+    for slot in b.SLOTS:
+        defaults.update({slot+'.name': '', slot+'.wb_mode': 'Auto', slot+'.noise_reduction': 0})
+    return shifted(b.catalogue.patch(b.CAT, fixture(), defaults), shift)
+
+
 def ptp_string(value):
     return bytes([len(value) + 1]) + (value + '\0').encode('utf-16-le')
 
@@ -236,6 +250,172 @@ class BridgeTest(unittest.TestCase):
         self.assertTrue(self.call(commit(plan))['verified'])
         self.assertEqual(5900, b.snapshot(self.usb.data)['C7.wb_kelvin'])
         self.assertEqual(fixture()[:31400], self.usb.data[:176] + fixture()[176:178] + self.usb.data[178:31400])
+
+    def test_relative_read_write_restore(self):
+        for offset in (1401, 65529):
+            with self.subTest(offset=offset):
+                raw = self.usb.data = relative_fixture(offset)
+                count = self.usb.connections
+                read = self.call(dict(action='read'))
+                self.assertTrue(read['ok'], read)
+                self.assertEqual(count+2, self.usb.connections)
+                self.assertEqual('relative', read['checksumMode'])
+                self.assertTrue(read['warnings'] and read['warningsEN'])
+                self.assertEqual([''] * 7, [s['name'] for s in read['slots']])
+                self.assertEqual(raw, (self.root/read['backup']).read_bytes())
+                req = preview('C5')
+                plan = self.call(req)
+                self.assertEqual('relative', plan['checksumMode'])
+                self.assertIn('checksum', plan['unverified'])
+                self.assertEqual('experimental', self.call(commit(plan, allowUnverified=False))['code'])
+                pending = self.call(req)
+                count = self.usb.connections
+                result = self.call(commit(pending))
+                self.assertTrue(result.get('verified'), result)
+                self.assertEqual('relative', result['checksumMode'])
+                self.assertEqual(count+5, self.usb.connections)
+                actual = self.usb.data
+                self.assertEqual('Test Chrome', result['slots'][4]['name'])
+                self.assertEqual(shifted(actual, offset), actual)
+                self.assertEqual(raw, (self.root/result['backup']).read_bytes())
+                self.assertEqual(actual, (self.root/result['readback']).read_bytes())
+                self.assertFalse(self.call(req)['token'])
+                restore = dict(action='restorePreview', backup=read['backup'])
+                plan = self.call(restore)
+                self.assertEqual('relative', plan['checksumMode'])
+                self.assertIn('checksum', plan['unverified'])
+                self.assertEqual('experimental', self.call(commit(plan, allowUnverified=False))['code'])
+                self.assertTrue(self.call(commit(self.call(restore)))['verified'])
+                self.assertEqual(raw, self.usb.data)
+
+    def test_relative_guards(self):
+        raw = self.usb.data = relative_fixture()
+        with self.assertRaises(b.Failure):
+            b.snapshot(raw)
+        fake = Mock(model='X-T3', body='fake', firmware='5.11', read=lambda:raw)
+        self.assertEqual('checksum', b.response(preview(),root=self.root,camera=fake)['code'])
+        self.usb.firmware = '5.10'
+        self.assertEqual('checksum', self.call(dict(action='read'))['code'])
+        self.usb.firmware = '5.11'
+        for key, value in [('C1.film_simulation',255), ('C2.noise_reduction',0),
+                           ('C3.name', 0x80), ('wb.auto.shift_r', 100)]:
+            bad = bytearray(raw)
+            bad[b.catalogue.offsets(b.CAT,key).start] = value
+            self.usb.data = bytes(bad)
+            self.assertFalse(self.call(preview())['ok'], key)
+        self.usb.data = raw
+        with patch.object(b.ptp, 'read_backup', side_effect=[raw, shifted(raw, 3)]):
+            self.assertFalse(self.call(preview())['ok'])
+        with patch.object(b.ptp, 'read_backup', side_effect=[raw, raw]), \
+             patch.object(b, 'identity', side_effect=[('5.11','a'*64), ('5.11','b'*64)]):
+            self.assertEqual('swapped', self.call(preview())['code'])
+        self.assertFalse(self.usb.writes)
+
+    def test_relative_preview_pins_checksum_baseline(self):
+        self.usb.data = relative_fixture()
+        for new in (5,0):
+            p = self.call(preview())
+            self.assertTrue(p['ok'], p)
+            self.usb.data = shifted(self.usb.data,new)
+            self.assertEqual('drift', self.call(commit(p))['code'])
+        self.assertFalse(self.usb.writes)
+
+    def test_relative_backup_identity_and_baseline(self):
+        raw = self.usb.data = relative_fixture()
+        read = self.call(dict(action='read'))
+        self.assertTrue(read['ok'], read)
+        path = self.root/read['backup']
+        meta = path.with_suffix('.json')
+        record = json.loads(meta.read_bytes())
+        restore = dict(action='restorePreview', backup=read['backup'])
+        for change in [{'checksumOffset': 1}, {'checksumMode':'absolute'}, {'body':'other'},
+                       {'firmware':'5.10'}, {'sha256':'0'*64}]:
+            meta.write_text(json.dumps(record | change))
+            self.assertFalse(self.call(restore)['ok'])
+        meta.write_text(json.dumps({k:v for k,v in record.items() if k != 'model'}))
+        self.assertFalse(self.call(restore)['ok'])
+        meta.write_text(json.dumps(record))
+        self.usb.data = shifted(raw, 5)
+        self.assertFalse(self.call(restore)['ok'])
+        self.usb.data = raw
+        tampered = bytearray(raw)
+        tampered[5000] ^= 1
+        path.write_bytes(shifted(tampered, 1401))
+        self.assertFalse(self.call(restore)['ok'])
+        self.assertFalse(self.usb.writes)
+
+    def test_relative_readback_requires_current_baseline_and_all_stable_bytes(self):
+        for changed_byte in (176, 5001, b.catalogue.offsets(b.CAT,'C5.shadow').start):
+            self.usb.data = relative_fixture()
+            plan = self.call(preview())
+            self.assertTrue(plan['ok'],plan)
+            transmit = self.usb.send
+            def mutate(op, args, data):
+                rc = transmit(op, args, data)
+                if op == 0x100d:
+                    bad = bytearray(self.usb.data)
+                    bad[changed_byte] ^= 1
+                    self.usb.data = bytes(bad) if changed_byte==176 else shifted(bad,1401)
+                return rc
+            with patch.object(self.usb,'send',side_effect=mutate):
+                result = self.call(commit(plan))
+            self.assertFalse(result['ok'])
+            self.assertIn(result['code'], ('mismatch','uncertain'))
+            self.assertEqual(relative_fixture(), (self.root/result['backup']).read_bytes())
+
+    def test_verified_recipe_references_are_scoped_to_snapshot(self):
+        req = preview('C3')
+        ref = dict(id='test-chrome', name='Test Chrome', zh='测试正片')
+        req['recipe'].update(ref)
+        plan = self.call(req)
+        self.assertNotIn('recipeRef', plan['slots'][2])
+        result = self.call(commit(plan))
+        self.assertEqual(ref, result['slots'][2].get('recipeRef'))
+        for action in (dict(action='read'), req, dict(action='restorePreview', backup=result['backup'])):
+            slots = self.call(action)['slots']
+            self.assertEqual([None, None, ref, None, None, None, None], [s.get('recipeRef') for s in slots])
+        for key, value in (('serial', 'OTHER'), ('firmware', '5.10')):
+            with patch.object(self.usb, key, value):
+                self.assertNotIn('recipeRef', self.call(dict(action='read'))['slots'][2])
+        other = preview('C1', wbRed='-1')
+        other['recipe'].update(id='cool', name='Cool', zh='冷调')
+        changed = self.call(commit(self.call(other)))
+        self.assertEqual('cool', changed['slots'][0]['recipeRef']['id'])
+        self.assertNotIn('recipeRef', changed['slots'][2])
+        self.assertNotIn('recipeRef', self.call(dict(action='read'))['slots'][2])
+        restored = self.call(commit(self.call(dict(action='restorePreview', backup=result['backup']))))
+        self.assertFalse(any('recipeRef' in s for s in restored['slots']))
+
+    def test_recipe_reference_damage_and_unwritable_cache(self):
+        req = preview('C4')
+        req['recipe'].update(id='test-chrome', zh='测试')
+        written = self.call(commit(self.call(req)))
+        self.assertEqual('test-chrome', written['slots'][3].get('recipeRef', {}).get('id'))
+        record, = self.root.glob('.recipe-*.json')
+        if sys.platform != 'win32':
+            self.assertEqual(0o600, record.stat().st_mode & 0o777)
+        self.assertNotIn(self.usb.serial.encode(), record.read_bytes())
+        original = record.read_bytes()
+        for damaged in (original.replace(b'test-chrome', b'wrong'), b'{', b'[]', b'{}', b'x'*65536):
+            record.write_bytes(damaged)
+            self.assertNotIn('recipeRef', self.call(dict(action='read'))['slots'][3])
+        record.unlink()
+        record.mkdir()
+        req['recipe']['settings']['shadow'] = '-1'
+        result = self.call(commit(self.call(req)))
+        self.assertTrue(result['verified'])
+        self.assertEqual('test-chrome', result['slots'][3]['recipeRef']['id'])
+        self.assertNotIn('recipeRef', self.call(dict(action='read'))['slots'][3])
+
+    def test_failed_commit_and_noop_do_not_create_references(self):
+        req = preview('C2')
+        req['recipe'].update(id='not-verified', zh='测试')
+        self.usb.corrupt = True
+        self.assertEqual('mismatch', self.call(commit(self.call(req)))['code'])
+        self.assertEqual('', self.call(req)['token'])
+        read = self.call(dict(action='read'))
+        self.assertNotIn('recipeRef', read['slots'][1])
+        self.assertFalse(list(self.root.glob('.recipe-*.json')))
 
     def test_reject_bad_input(self):
         for req in (preview('C8'), preview(highlight='-3'), preview(filmSimulation='Classic Neg.'),

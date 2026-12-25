@@ -354,7 +354,7 @@ def _run(api, root, session, request):
                   activeSlot='', backup='', warnings=[], warningsEN=[])
     if action == 'read':
         result['backup'] = _save(api, root, identity, banks, 'read')
-        return result
+        return result, None
 
     pending.unlink(missing_ok=True)
     planned, expected, report = _plan(api, root, identity, banks, request)
@@ -367,7 +367,7 @@ def _run(api, root, session, request):
                                   request=request, base=base, target=target))
             api.save(pending, payload)
             result['token'] = api.digest(payload)
-        return result
+        return result, None
     api.require(planned and base == rec['base'] and target == rec['target'],
                 'drift', '档位或预览发生变化，请重新预览。', 'Bank settings changed. Preview again.')
     original = _save(api, root, identity, banks, 'before')
@@ -387,7 +387,7 @@ def _run(api, root, session, request):
                           f'Read-back mismatch. Check the camera. Backup: {original}.',
                           backup=original, readback=readback)
     result.update(backup=original, verified=True, readback=readback, slots=list(_slots(actual)))
-    return result
+    return result, request
 
 
 def transfer(api, root, request, camera=None):
@@ -401,7 +401,7 @@ def transfer(api, root, request, camera=None):
     try:
         session = _Session(api, link, model)
         try:
-            result = _run(api, root, session, request)
+            result, plan = _run(api, root, session, request)
         except api.Failure:
             # A known PTP refusal can leave the selector on another bank.
             # Don't resume a broken or timed-out transfer for cleanup.
@@ -418,6 +418,6 @@ def transfer(api, root, request, camera=None):
                 raise api.Failure('selector', '任务已完成，但未能恢复 USB 选档状态，请重新读取。',
                                   'Operation completed but the USB bank selector could not be restored. Read again.',
                                   backup=result['backup']) from exc
-        return result
     finally:
         link.close()
+    return api.recipe_refs(root, session.meta['body'], result, plan)

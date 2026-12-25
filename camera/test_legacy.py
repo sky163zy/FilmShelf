@@ -165,6 +165,23 @@ class LegacyBanks(unittest.TestCase):
                 self.usb.firmware = minimum
                 self.write(recipe())
 
+    def test_nameless_banks_keep_distinct_verified_recipe_references(self):
+        for model in ('X-T2', 'X-T20'):
+            self.usb.select(model, GEN3[model])
+            original = self.success(dict(action='read'))
+            for key in ('C1','C2'):
+                req = recipe(key)
+                req['recipe'].update(id='test-'+key.lower(), zh='测试'+key)
+                result = self.write(req)
+                slot = result['slots'][int(key[1])-1]
+                self.assertNotIn('name', slot)
+                self.assertEqual('测试'+key, slot.get('recipeRef', {}).get('zh'))
+            actual = self.success(dict(action='read'))
+            self.assertEqual(['test-c1', 'test-c2', None, None, None, None, None],
+                             [s.get('recipeRef', {}).get('id') for s in actual['slots']])
+            restored = self.write(dict(action='restorePreview', backup=original['backup']))
+            self.assertEqual(original['slots'], restored['slots'])
+
     def test_color_and_kelvin_codebooks(self):
         p = 3909
         for value, code in COLOR.items():
