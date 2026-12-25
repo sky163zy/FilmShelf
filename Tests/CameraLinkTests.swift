@@ -1,0 +1,45 @@
+import Foundation
+
+@main struct CameraLinkTests {
+    static func main() {
+        var probes=[(CameraIdentity)->Void]()
+        var history=[CameraIdentity]()
+        let link=CameraLink(supported:["X-T3","X-T20","X-T2","X-T30","X-M5"],probe:{ probes.append($0) }, publish:{ history.append($0) })
+        let t3=CameraUSB(id:1,model:"X-T3"), t20=CameraUSB(id:2,model:"X-T20")
+        precondition(CameraIdentity(status:"connected",model:"X-PRO3").model=="X-Pro3")
+        precondition(CameraIdentity(status:"connected",model:"GFX 100S II").model=="GFX100S II")
+        precondition(CameraIdentity(status:"connected",model:"GFX50R").model=="GFX 50R")
+        link.update([])
+        precondition(!link.canTransfer && link.current.status=="offline")
+        link.update([t3])
+        let generation=link.revision
+        precondition(link.canTransfer && probes.isEmpty)
+        link.update([t3,t20])
+        precondition(!link.canTransfer && link.current.status=="multiple" && link.revision != generation)
+        link.update([t20])
+        precondition(link.canTransfer && link.current.model=="X-T20")
+        link.update([CameraUSB(id:11,model:nil)])
+        precondition(link.current.status=="identifying" && probes.count==1)
+        link.update([])
+        probes.removeFirst()(CameraIdentity(status:"connected",model:"X-T3"))
+        precondition(link.current.status=="offline" && !link.canTransfer)
+        link.update([CameraUSB(id:12,model:nil)])
+        probes.removeFirst()(CameraIdentity(status:"connected",model:"X-T20",firmware:"2.11"))
+        precondition(link.current.model=="X-T20" && link.current.firmware=="2.11" && link.canTransfer)
+        link.update([CameraUSB(id:13,model:"X-T30")])
+        precondition(link.canTransfer)
+        link.update([CameraUSB(id:14,model:"X-T2")])
+        precondition(link.canTransfer)
+        link.update([CameraUSB(id:15,model:"X-T200")])
+        precondition(!link.canTransfer)
+        link.update([t3])
+        let old=link.revision
+        link.update([CameraUSB(id:99,model:"X-T3")])
+        precondition(link.revision != old && link.canTransfer)
+        link.update(nil)
+        probes.removeFirst()(CameraIdentity(status:"unknown",reason:"busy"))
+        precondition(!link.canTransfer && link.current.reason=="busy")
+        precondition(!history.isEmpty)
+        print("PASS discovery, hot swap, no stale responses, other bodies and concurrent USB devices")
+    }
+}

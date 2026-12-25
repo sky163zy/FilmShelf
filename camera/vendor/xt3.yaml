@@ -1,0 +1,764 @@
+camera: X-T3
+blob_size: 33404
+volatile:
+- 71
+- 176
+- 177
+- 248
+- 344
+- 345
+- 346
+- 347
+- 349
+- 364
+- 380
+- 408
+- 3276
+- 31478
+- 31479
+- 31480
+- 31481
+slots:
+  count: 7
+  base: 31658
+  stride: 256
+fields:
+- id: slot.wb_mode
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE
+  offset: -34
+  enum:
+    Auto: 0
+    Daylight: 1
+    Shade: 2
+    Fluorescent1: 3
+    Fluorescent2: 4
+    Fluorescent3: 5
+    Incandescent: 6
+    Underwater: 7
+    Kelvin: 8
+  status: read
+  source: grawji _GEN4_EARLY
+- id: slot.wb_kelvin
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > COLOR TEMPERATURE (K)
+  offset: -33
+  index:
+  - 10000
+  - 9100
+  - 8300
+  - 7700
+  - 7100
+  - 6700
+  - 6300
+  - 5900
+  - 5600
+  - 5300
+  - 5000
+  - 4800
+  - 4500
+  - 4300
+  - 4200
+  - 4000
+  - 3800
+  - 3700
+  - 3600
+  - 3400
+  - 3300
+  - 3200
+  - 3100
+  - 3000
+  - 2950
+  - 2850
+  - 2800
+  - 2700
+  - 2650
+  - 2550
+  - 2500
+  status: write
+  source: grawji _GEN4_EARLY
+- id: slot.noise_reduction
+  menu: IMAGE QUALITY SETTING > NOISE REDUCTION
+  offset: -8
+  linear:
+    scale: 1
+    bias: 4
+    min: -4
+    max: 4
+  status: read
+  source: grawji _GEN4_EARLY
+- id: slot.film_simulation
+  menu: IMAGE QUALITY SETTING > FILM SIMULATION
+  offset: 0
+  enum:
+    Provia: 0
+    Astia: 1
+    Velvia: 3
+    Sepia: 5
+    Monochrome: 7
+    Monochrome+R: 8
+    Monochrome+Ye: 9
+    Monochrome+G: 10
+    Pro Neg. Std: 11
+    Pro Neg. Hi: 12
+    Classic Chrome: 13
+    Acros: 14
+    Acros+R: 15
+    Acros+Ye: 16
+    Acros+G: 17
+    Eterna: 18
+  status: read
+  source: grawji _GEN4_EARLY
+- id: slot.dynamic_range
+  menu: IMAGE QUALITY SETTING > DYNAMIC RANGE
+  offset: 4
+  enum:
+    Auto: 0
+    DR100: 1
+    DR200: 2
+    DR400: 3
+  status: read
+  source: grawji _GEN4_EARLY
+- id: slot.color
+  menu: IMAGE QUALITY SETTING > COLOR
+  offset: 9
+  enum:
+    4: 3
+    3: 4
+    2: 5
+    1: 6
+    0: 0
+    -1: 8
+    -2: 7
+    -3: 9
+    -4: 10
+  status: read
+  source: grawji _GEN4_EARLY
+- id: slot.sharpness
+  menu: IMAGE QUALITY SETTING > SHARPNESS
+  offset: 11
+  linear:
+    scale: -1
+    bias: 4
+    min: -4
+    max: 4
+  status: read
+  source: grawji _GEN4_EARLY
+- id: slot.highlight
+  menu: IMAGE QUALITY SETTING > HIGHLIGHT TONE
+  offset: 12
+  linear:
+    scale: -1
+    bias: 4
+    min: -2
+    max: 4
+  status: read
+  source: grawji _GEN4_EARLY
+- id: slot.shadow
+  menu: IMAGE QUALITY SETTING > SHADOW TONE
+  offset: 13
+  linear:
+    scale: -1
+    bias: 4
+    min: -2
+    max: 4
+  status: read
+  source: grawji _GEN4_EARLY
+- id: slot.color_chrome
+  menu: IMAGE QUALITY SETTING > COLOR CHROME EFFECT
+  offset: 14
+  enum:
+    'Off': 0
+    Weak: 1
+    Strong: 2
+  status: read
+  source: grawji _GEN4_EARLY
+- id: slot.grain
+  menu: IMAGE QUALITY SETTING > GRAIN EFFECT
+  offset: 15
+  enum:
+    Strong: 0
+    Weak: 1
+    'Off': 2
+  status: write
+  source: grawji _GEN4_EARLY
+- id: slot.name
+  menu: IMAGE QUALITY SETTING > EDIT/SAVE CUSTOM SETTING > NAME
+  offset: 67
+  ascii:
+    max_chars: 25
+  status: write
+  source: grawji _GEN4_EARLY
+- id: wb.auto.shift_r
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > AUTO > SHIFT R
+  offset: 757
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Spike 2026-11-17, spike/README.md
+- id: wb.auto.shift_b
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > AUTO > SHIFT B
+  offset: 759
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Spike 2026-11-17, spike/README.md
+- id: wb.kelvin.shift_r
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > COLOR TEMPERATURE (K) > SHIFT R
+  offset: 773
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: read
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.kelvin.shift_b
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > COLOR TEMPERATURE (K) > SHIFT B
+  offset: 775
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: read
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.daylight.shift_r
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > DAYLIGHT > SHIFT R
+  offset: 777
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.daylight.shift_b
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > DAYLIGHT > SHIFT B
+  offset: 779
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.shade.shift_r
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > SHADE > SHIFT R
+  offset: 781
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.shade.shift_b
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > SHADE > SHIFT B
+  offset: 783
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.fluorescent1.shift_r
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > FLUORESCENT LIGHT-1 > SHIFT R
+  offset: 785
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.fluorescent1.shift_b
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > FLUORESCENT LIGHT-1 > SHIFT B
+  offset: 787
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.fluorescent2.shift_r
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > FLUORESCENT LIGHT-2 > SHIFT R
+  offset: 789
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.fluorescent2.shift_b
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > FLUORESCENT LIGHT-2 > SHIFT B
+  offset: 791
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.fluorescent3.shift_r
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > FLUORESCENT LIGHT-3 > SHIFT R
+  offset: 793
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.fluorescent3.shift_b
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > FLUORESCENT LIGHT-3 > SHIFT B
+  offset: 795
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.incandescent.shift_r
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > INCANDESCENT > SHIFT R
+  offset: 797
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.incandescent.shift_b
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > INCANDESCENT > SHIFT B
+  offset: 799
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.underwater.shift_r
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > UNDERWATER > SHIFT R
+  offset: 801
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: wb.underwater.shift_b
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > UNDERWATER > SHIFT B
+  offset: 803
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: current.wb_mode
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE
+  offset: 753
+  tether: '5005'
+  enum:
+    Auto: 0
+    Daylight: 1
+    Shade: 2
+    Fluorescent1: 3
+    Fluorescent2: 4
+    Fluorescent3: 5
+    Incandescent: 6
+    Underwater: 7
+    Kelvin: 8
+  status: read
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: current.wb_kelvin
+  menu: IMAGE QUALITY SETTING > WHITE BALANCE > COLOR TEMPERATURE (K)
+  offset: 755
+  tether: d017
+  index:
+  - 10000
+  - 9100
+  - 8300
+  - 7700
+  - 7100
+  - 6700
+  - 6300
+  - 5900
+  - 5600
+  - 5300
+  - 5000
+  - 4800
+  - 4500
+  - 4300
+  - 4200
+  - 4000
+  - 3800
+  - 3700
+  - 3600
+  - 3400
+  - 3300
+  - 3200
+  - 3100
+  - 3000
+  - 2950
+  - 2850
+  - 2800
+  - 2700
+  - 2650
+  - 2550
+  - 2500
+  status: write
+  source: Camera test 2026-11-17, decode/sessions/2026-11-17-wb-shift.md
+- id: current.noise_reduction
+  menu: IMAGE QUALITY SETTING > NOISE REDUCTION
+  offset: 805
+  tether: d01c
+  linear:
+    scale: 1
+    bias: 4
+    min: -4
+    max: 4
+  status: write
+  source: decode rounds 2026-11-17 (d01c), decode/sessions/2026-11-17-rounds.md
+- id: current.film_simulation
+  menu: IMAGE QUALITY SETTING > FILM SIMULATION
+  offset: 838
+  tether: d001
+  enum:
+    Provia: 0
+    Astia: 1
+    Velvia: 3
+    Sepia: 5
+    Monochrome: 7
+    Monochrome+R: 8
+    Monochrome+Ye: 9
+    Monochrome+G: 10
+    Pro Neg. Std: 11
+    Pro Neg. Hi: 12
+    Classic Chrome: 13
+    Acros: 14
+    Acros+R: 15
+    Acros+Ye: 16
+    Acros+G: 17
+    Eterna: 18
+  status: read
+  source: Spike Test 4 2026-11-17, spike/README.md · confirmed by decode walk 2026-11-17
+- id: current.color_space
+  menu: IMAGE QUALITY SETTING > COLOR SPACE
+  offset: 554
+  tether: d00a
+  enum:
+    sRGB: 0
+    AdobeRGB: 1
+  status: read
+  source: Spike Test 4 2026-11-17, spike/README.md
+- id: current.dynamic_range
+  menu: IMAGE QUALITY SETTING > DYNAMIC RANGE
+  offset: 852
+  tether: d007
+  enum:
+    Auto: 0
+    DR100: 1
+    DR200: 2
+    DR400: 3
+  status: read
+  source: Spike 2026-11-17, spike/README.md
+- id: current.dr_priority
+  menu: IMAGE QUALITY SETTING > D RANGE PRIORITY
+  offset: 854
+  tether: d02e
+  enum:
+    Auto: 0
+    Strong: 1
+    Weak: 2
+    'Off': 3
+  status: read
+  source: decode rounds 2026-11-17 session 2 (d02e), Off read off the camera,
+    Weak/Strong from the PTP values 1/2, Auto from the menu order
+- id: current.color
+  menu: IMAGE QUALITY SETTING > COLOR
+  offset: 855
+  tether: d008
+  enum:
+    4: 3
+    3: 4
+    2: 5
+    1: 6
+    0: 0
+    -1: 8
+    -2: 7
+    -3: 9
+    -4: 10
+  status: read
+  source: Spike 2026-11-17, spike/README.md
+- id: current.sharpness
+  menu: IMAGE QUALITY SETTING > SHARPNESS
+  offset: 858
+  tether: '5015'
+  linear:
+    scale: -1
+    bias: 4
+    min: -4
+    max: 4
+  status: write
+  source: decode rounds 2026-11-17 (5015), decode/sessions/2026-11-17-rounds.md
+- id: current.highlight
+  menu: IMAGE QUALITY SETTING > HIGHLIGHT TONE
+  offset: 860
+  tether: d320
+  linear:
+    scale: -1
+    bias: 4
+    min: -2
+    max: 4
+  status: read
+  source: Spike 2026-11-17, spike/README.md
+- id: current.shadow
+  menu: IMAGE QUALITY SETTING > SHADOW TONE
+  offset: 862
+  tether: d321
+  linear:
+    scale: -1
+    bias: 4
+    min: -2
+    max: 4
+  status: read
+  source: decode rounds 2026-11-17 session 2 (d321), same encoding as slot.shadow
+- id: current.color_chrome
+  menu: IMAGE QUALITY SETTING > COLOR CHROME EFFECT
+  offset: 864
+  tether: d029
+  enum:
+    'Off': 0
+    Weak: 1
+    Strong: 2
+  status: read
+  source: Spike 2026-11-17, spike/README.md
+- id: current.grain
+  menu: IMAGE QUALITY SETTING > GRAIN EFFECT
+  offset: 865
+  tether: d023
+  enum:
+    Strong: 0
+    Weak: 1
+    'Off': 2
+  status: read
+  source: Spike 2026-11-17, spike/README.md
+- id: current.monochrome_color
+  menu: IMAGE QUALITY SETTING > B & W ADJ.(Warm/Cool)
+  offset: 850
+  tether: d104
+  linear:
+    scale: -1
+    bias: 9
+    min: -9
+    max: 9
+  status: read
+  source: decode rounds 2026-11-17 session 2 (d104 = value x 10, only with a black-and-white film simulation),
+    sign not yet checked on the camera
+- id: current.slot_index
+  menu: IMAGE QUALITY SETTING > SELECT CUSTOM SETTING
+  offset: 1254
+  enum:
+    C1: 0
+    C2: 1
+    C3: 2
+    C4: 3
+    C5: 4
+    C6: 5
+    C7: 6
+  status: read
+  source: Spike 2026-11-17, spike/README.md
+- id: current.slot_name
+  menu: IMAGE QUALITY SETTING > EDIT/SAVE CUSTOM SETTING > NAME
+  offset: 1408
+  ascii:
+    max_chars: 25
+  status: read
+  source: Spike 2026-11-17, spike/README.md
+- id: image.quality
+  menu: IMAGE QUALITY SETTING > IMAGE QUALITY
+  offset: 810
+  tether: d018
+  enum:
+    Fine: 0
+    Normal: 1
+    Fine+RAW: 2
+    Normal+RAW: 3
+    RAW: 4
+  status: read
+  source: decode rounds 2026-11-17 session 2 (d018), Fine+RAW read off the camera,
+    the others from the gphoto2 order · confirmed by decode walk 2026-11-17
+- id: image.long_exposure_nr
+  menu: IMAGE QUALITY SETTING > LONG EXPOSURE NR
+  offset: 555
+  tether: d322
+  enum:
+    'On': 0
+    'Off': 1
+  status: read
+  source: decode rounds 2026-11-17 session 2 (d322), On read off the camera
+- id: image.lens_modulation_optimizer
+  menu: IMAGE QUALITY SETTING > LENS MODULATION OPTIMIZER
+  offset: 556
+  tether: d34d
+  enum:
+    'On': 0
+    'Off': 1
+  status: read
+  source: decode rounds 2026-11-17 session 2 (d34d), On read off the camera
+- id: af.mode
+  menu: AF/MF SETTING > AF MODE
+  offset: 870
+  tether: 501c
+  enum:
+    Single point: 2
+    Zone: 3
+    Wide/Tracking: 0
+  status: read
+  source: decode rounds 2026-11-17 (501c), Zone confirmed on the camera, the others
+    from the order of the PTP values
+- id: af.mode_all
+  menu: AF/MF SETTING > AF MODE > ALL
+  offset: 874
+  enum:
+    'Off': 0
+    'On': 1
+  status: read
+  source: Pull 2026-11-17, AF mode on the camera changed from All to Wide/Tracking
+- id: af.s_priority
+  menu: AF/MF SETTING > RELEASE/FOCUS PRIORITY > AF-S
+  offset: 915
+  tether: d10b
+  enum:
+    Release: 0
+    Focus: 1
+  status: read
+  source: decode rounds 2026-11-17 (d10b), confirmed on the camera (AF-S set to Focus,
+    push showed d10b 1 → 2)
+- id: af.c_priority
+  menu: AF/MF SETTING > RELEASE/FOCUS PRIORITY > AF-C
+  offset: 916
+  tether: d10a
+  enum:
+    Release: 0
+    Focus: 1
+  status: read
+  source: decode rounds 2026-11-17 (d10a), Release confirmed on the camera, counterpart
+    to AF-S (d10b)
+- id: af.instant_af
+  menu: AF/MF SETTING > INSTANT AF SETTING
+  offset: 1214
+  tether: d34a
+  enum:
+    AF-S: 0
+    AF-C: 1
+  status: read
+  source: decode rounds 2026-11-17 session 2 (d34a), AF-S read off the camera
+- id: af.pre_af
+  menu: AF/MF SETTING > PRE-AF
+  offset: 913
+  tether: d34b
+  enum:
+    'On': 0
+    'Off': 1
+  status: read
+  source: decode rounds 2026-11-17 session 2 (d34b), On read off the camera
+- id: af.af_plus_mf
+  menu: AF/MF SETTING > AF+MF
+  offset: 583
+  tether: d323
+  enum:
+    'Off': 0
+    'On': 1
+  status: read
+  source: decode rounds 2026-11-17 session 2 (d323), Off read off the camera
+- id: af.illuminator
+  menu: AF/MF SETTING > AF ILLUMINATOR
+  offset: 538
+  tether: d112
+  enum:
+    'On': 0
+    'Off': 1
+  status: read
+  source: decode rounds 2026-11-17 (d112), On confirmed on the camera
+- id: af.focus_check
+  menu: AF/MF SETTING > FOCUS CHECK
+  offset: 547
+  tether: d35e
+  enum:
+    'On': 0
+    'Off': 1
+  status: read
+  source: decode rounds 2026-11-17 session 2 (d35e), Off read off the camera
+- id: af.interlock_spot_ae
+  menu: AF/MF SETTING > INTERLOCK SPOT AE & FOCUS AREA
+  offset: 938
+  tether: d027
+  enum:
+    'Off': 0
+    'On': 1
+  status: read
+  source: decode rounds 2026-11-17 session 2 (d027), On read off the camera
+- id: display.framing_guideline
+  menu: SET UP > SCREEN SETTING > FRAMING GUIDELINE
+  offset: 939
+  tether: d106
+  enum:
+    Grid 9: 0
+    Grid 24: 3
+    HD framing: 1
+  status: read
+  source: decode rounds 2026-11-17 (d106), Grid 24 confirmed on the camera, the
+    others from the order of the PTP values
+- id: display.exposure_preview_manual
+  menu: SET UP > SCREEN SETTING > PREVIEW EXP./WB IN MANUAL MODE
+  offset: 836
+  tether: d359
+  enum:
+    Preview Exp./WB: 0
+    Preview WB: 2
+    'Off': 3
+  status: read
+  source: decode rounds 2026-11-17 session 2 (d359), Preview Exp./WB read off the camera,
+    the others from the gphoto2 order
+- id: menu.image_quality_setting.raw_recording
+  menu: IMAGE QUALITY SETTING > RAW RECORDING
+  offset: 1111
+  enum:
+    UNCOMPRESSED: 0
+    LOSSLESS COMPRESSED: 1
+  status: read
+  source: decode walk 2026-11-17
+- id: image.size
+  menu: IMAGE QUALITY SETTING > IMAGE SIZE (size)
+  offset: 808
+  enum:
+    L: 0
+    M: 1
+    S: 2
+  status: read
+  source: 'decode walk 2026-11-17, from hand: the IMAGE SIZE menu item sets two bytes,
+    808 the size and 809 the aspect ratio (the menu list calls the sizes O/P/Q)'
+- id: image.aspect
+  menu: IMAGE QUALITY SETTING > IMAGE SIZE (aspect ratio)
+  offset: 809
+  enum:
+    '3:2': 1
+    '16:9': 2
+    '1:1': 3
+  status: read
+  source: 'decode walk 2026-11-17, from hand: the IMAGE SIZE menu item sets two bytes,
+    808 the size and 809 the aspect ratio (the menu list calls the sizes O/P/Q)'

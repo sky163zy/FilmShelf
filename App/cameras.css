@@ -1,0 +1,61 @@
+.device div{min-width:0}
+.device strong,.device small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.device strong{font-weight:620;font-size:14px}
+.device small{font-size:12px}
+.device small:before{content:"";display:inline-block;vertical-align:2px;margin-right:6px;width:7px;height:7px;background:#9a9f9b;border-radius:50%}
+.device[data-status=connected] small:before{background:#16814b}
+.device[data-status=unknown] small:before,.device[data-status=multiple] small:before{background:#b97122}
+.camTools,.cameraLine{display:flex;align-items:center;gap:10px}
+.cameraInfo{padding:16px 20px;margin-bottom:24px}
+.cameraLine h2{font-size:18px;overflow-wrap:anywhere}
+.cameraLine small{margin-left:auto;color:inherit}
+.cameraLine span{font-size:12px;background:#fff9;border-radius:6px;padding:4px 7px}
+.cameraInfo p{margin:8px 0 0}
+.cameraInfo[data-status=multiple],.cameraInfo[data-status=unknown]{background:#fff5df;color:#80521a}
+.cameraInfo[data-status=offline]{background:var(--side);color:#434b46}
+.headSearch,.sectionLine,.pending{display:flex;align-items:center;gap:12px}
+.headSearch .search{width:clamp(184px,22vw,358px);min-width:0;border-radius:11px}
+.filterModel{color:var(--forest);border-radius:10px}
+.filterModel select{height:38px;width:clamp(198px,16.5vw,248px);padding-left:35px;padding-right:27px;border-radius:10px;font-weight:560;background:#f3f8f5;border-color:#bfd1c6}
+.filterModel svg:first-child{left:11px;right:auto}
+#side .filterModel{margin:0 6px 8px}
+#side .filterModel select{height:34px;width:100%}
+.modalfoot small{min-width:0;overflow-wrap:anywhere}
+.modalfoot button{flex-shrink:0}
+.nav span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top h1{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bodyBadge{display:inline-flex;align-items:center;gap:5px;max-width:100%;font-size:12px;font-weight:510;letter-spacing:.01em;line-height:1.5;color:#36604a;margin-top:5px}
+.bodyBadge.limited{color:#855119}
+.bodyBadge b{font-weight:570;line-height:1.35;background:var(--light);border-radius:4px;padding:0 4px}
+.list .bodyBadge{margin-top:6px}
+.list .tile img{flex-shrink:0}
+.compatible{padding-bottom:18px}
+.modelList{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.modelList span{font-size:12px;font-weight:550;padding:4px 8px;border-radius:5px;background:var(--light);color:#294d3a}
+.modelList .selected{background:var(--forest);color:white}
+.compatible p{font-size:13px;color:#665434;margin:6px 0 0}
+.sourceParams{margin-top:14px}
+.sourceParams summary{font-weight:590;cursor:pointer;color:var(--forest)}
+.sourceParams div{line-height:1.65;font-size:13px;margin-top:8px;color:var(--muted)}
+.sectionLine{justify-content:space-between}
+.camRecipes .select,.camRecipes select{width:100%;height:39px}
+.camRecipes .select{margin:14px 0}
+.camRecipes p{color:#454c47;margin-bottom:14px}
+.camRecipes dl{max-width:680px}
+.pending{padding:15px 18px;gap:18px;background:var(--side);border-radius:12px;margin-bottom:18px}
+.pending img{width:128px;aspect-ratio:1.5;border-radius:7px;object-fit:cover}
+.pending h3{font-size:17px;margin-top:3px}
+.waiting>div:not(.pending){text-align:center;padding:8vh 0;color:var(--muted)}
+.waiting h2{margin:12px auto 6px;color:var(--ink)}
+.waiting .secondary{margin-top:15px}
+@media(max-width:1040px){
+ .device{gap:8px;padding-left:6px;padding-right:6px}
+ .cameraInfo{padding:14px 16px}
+ .cameraLine small{font-size:12px}
+ .headSearch{gap:8px}
+ .headSearch .search{width:164px}
+ .filterModel select{font-size:13px}
+ .navigation .nav{gap:8px;padding-left:8px;padding-right:8px}
+ .nav small{font-size:12px}
+ .top h1{font-size:25px}
+}
