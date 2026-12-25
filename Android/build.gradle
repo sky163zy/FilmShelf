@@ -1,0 +1,58 @@
+plugins {
+    id 'com.android.application' version '8.9.2'
+    id 'com.chaquo.python' version '17.0.0'
+}
+
+android {
+    namespace 'io.github.sky163zy.filmshelf'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'io.github.sky163zy.filmshelf'
+        minSdk 28
+        targetSdk 35
+        versionCode 10600
+        versionName '1.6.0'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    flavorDimensions += "edition"
+    productFlavors {
+        community { dimension 'edition' }
+        full { dimension 'edition'; applicationIdSuffix '.full' }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets {
+        main.assets.srcDir 'build/generated/shelf/shared'
+        community.assets.srcDir 'build/generated/shelf/community'
+        full.assets.srcDir 'build/generated/shelf/full'
+    }
+}
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        pyc { src = false; pip = false }
+    }
+}
+
+chaquopy.sourceSets.main.srcDir 'build/generated/python'
+tasks.register('prepareShelf', Exec) {
+    commandLine 'python3', '-B', 'prepare.py', 'shared'
+}
+['community', 'full'].each { edition ->
+    def gen = tasks.register("prepare${edition.capitalize()}Shelf", Exec) {
+        commandLine 'python3', '-B', 'prepare.py', edition
+    }
+    tasks.configureEach { task ->
+        if (task.name.startsWith("merge${edition.capitalize()}") && task.name.endsWith('Assets')) {
+            task.dependsOn gen
+        }
+    }
+}
+tasks.configureEach { task ->
+    if (task.name.startsWith('merge') && (task.name.endsWith('Assets') || task.name.contains('Python'))) {
+        task.dependsOn 'prepareShelf'
+    }
+}

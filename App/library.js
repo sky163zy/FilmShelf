@@ -3,7 +3,7 @@ const LibraryUI=(()=>{
  let job={}, expanded=false, allPhotos=false, selected='', page=0;
  const pane=()=>$('#libraryPane');
  const active=()=>['directory','recipes','photos','saving','stopping'].includes(job.phase);
- const photoURL=id=>(onWindows?'https://pictures.invalid/':'filmshelf://sample/')+id+'.jpg';
+ const photoURL=id=>(window.Handset?'/sample/':onWindows?'https://pictures.invalid/':'filmshelf://sample/')+id+'.jpg';
  const placeholder="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="420" height="280"><rect width="100%" height="100%" fill="#e7ece8"/><g fill="none" stroke="#9daea3" stroke-width="4"><rect x="178" y="115" rx="5" width="64" height="50"/><path d="M180 155l14-16 12 11 11-14 22 23"/><circle cx="200" cy="129" r="4"/></g></svg>');
  function photo(r){
    if(r.missingPhoto||!/^[A-Za-z0-9_-]+$/.test(r.photoID))return placeholder;

@@ -180,12 +180,13 @@ def open_transport():
 
 class Camera:
     """Separate PTP sessions for download, restore and verification, bound to one physical body."""
-    def __init__(self, model='X-T3'):
+    def __init__(self, model='X-T3', transport=None):
+        self.transport = transport
         self.model = model
         self.firmware = self.body = None
 
     def connect(self):
-        t = open_transport()
+        t = (self.transport or open_transport)()
         try:
             rc, info = t.command(0x1001)  # GetDeviceInfo in the very session used for transfer
             require(rc == ptp.OK, 'identity', '无法读取相机信息。', 'Cannot read device information.')

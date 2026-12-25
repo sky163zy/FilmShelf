@@ -1,0 +1,75 @@
+body{display:flex;flex-direction:column;height:100dvh;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+main{flex:1;--gap:17px}header{padding:18px var(--gap) 0}
+h1{font-size:26px;letter-spacing:-.04em}
+.top{gap:7px}
+.filterModel select{width:min(51vw,220px);height:39px;font-size:14px}
+.searchRow{display:flex;align-items:center;gap:9px;margin-top:15px}
+.searchRow .search{flex:1;background:#f4f5f4;border:0;border-radius:12px;min-width:0;max-width:none;height:42px}
+.square,.toolbar .square{width:39px;height:40px;border:0;border-radius:10px}
+.searchRow .square{background:var(--light);color:var(--forest)}
+.line{gap:14px;margin-top:9px;min-height:45px}
+.tab{font-size:15px;padding:0 1px 2px;min-width:36px}
+.toolbar{gap:0;padding:0}
+.line .select select{border:0;max-width:103px;text-align:right;color:var(--muted)}
+#content{padding:16px var(--gap) 30px;overscroll-behavior:contain}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:23px 13px}
+.grid article{min-width:0}
+.grid .heart{top:6px;right:6px;margin:0;background:#10241f70;color:#fff;width:34px;height:34px}
+.grid .heart svg{width:18px}
+.grid .heart.active{background:white;color:#c14b44}
+.caption strong{padding:0;font-size:16px;line-height:1.24}
+.caption p{font-size:12px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tile img{border-radius:12px}
+.bodyBadge{gap:3px;font-size:11px}
+.list .tile{gap:12px;padding-right:37px}.list .caption{flex:1}
+.list img{width:30%}
+#side{flex-direction:row;background:white;flex-shrink:0;border-top:1px solid var(--hair);padding:4px 0;border-right:0}
+.bottom{flex:1;flex-direction:column;gap:4px;font-size:12px;height:57px;color:#727875;font-weight:500}
+.bottom.active{color:var(--forest);font-weight:700}
+.bottom.active svg{background:#def0e6;padding:4px 14px;border-radius:20px;width:50px;height:30px;margin:-4px 0}
+.splash{margin-top:32vh;text-align:center;font-size:28px;font-weight:700;color:var(--forest)}
+.splash small,.signature small{display:block;margin-top:6px;font-weight:400}
+.about h3{margin:24px 0 8px;font-size:16px}
+.about p{line-height:1.8;color:#494f4a;margin:9px 0}
+.signature{display:flex;align-items:center;gap:14px;font-size:23px;font-weight:700;color:var(--forest)}
+.langSwitch{border:1px solid #c4d7cd;padding:8px 17px;border-radius:12px;color:var(--forest)}
+#syncEntry{border:1px solid #d6e8dd;border-radius:14px;background:#f1f8f4;margin:0 0 17px}
+.syncLink{padding:12px 15px}
+.modal,.review{max-height:100%;height:100%;width:100%;border-radius:0}
+.modalhead,.modalfoot{padding:10px 13px;gap:5px;min-height:55px}
+.modalhead h2{font-size:17px}
+.modalhead span{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modalfoot{flex-wrap:wrap;gap:10px}
+#cameraFootnote{width:100%;text-align:center}
+.modalfoot [data-action=assign],.assign .primary{width:100%}
+.modalfoot .trylook,[data-action=finder]{display:none}
+.detailbody{display:block;padding:16px}
+.story h2{font-size:23px}.params{margin-top:22px}
+.syncModal{height:auto;width:min(94vw,490px);max-height:94%;border-radius:18px}
+.syncBody{padding:17px}
+.primary,.secondary{height:auto;min-height:42px;white-space:normal;line-height:1.3;padding:8px 13px}
+.changes{padding:4px 14px;flex:1}
+.changes table{table-layout:fixed;font-size:13px}
+.changes th,.changes td{max-width:none;word-break:break-word}
+.camera-layout{display:block}
+.cameraInfo{border-radius:14px;padding:14px;margin:0 0 15px}
+.cameraLine{flex-wrap:wrap;gap:5px}
+.cameraLine h2{font-size:17px}
+.cameraLine small{width:100%;font-size:12px}
+.camTools{gap:6px}.camTools button{font-size:13px;padding:7px 10px;gap:4px}
+.camTools svg{display:none}
+.camera-layout .slot{min-height:60px;gap:11px;padding:8px 12px;margin:0 0 7px}
+.slot strong,.slot small{overflow-wrap:anywhere}
+.waiting{min-height:0;padding:30px 0}
+.waiting p{margin:14px 0}
+.assign{scroll-margin-top:14px;padding-top:12px}
+.assign .chosen{flex-wrap:wrap}
+.assign .chosen>div{flex:1;min-width:135px}
+.assign h2,.backupintro h2{font-size:19px}
+.assign .select,.assign select,.camRecipes select{height:46px}
+.backup{display:block}.backup small{white-space:normal;overflow-wrap:anywhere}
+.backup button{margin-top:9px}
+#status{text-align:center;padding:22px}
+@media(min-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.camera-layout{display:grid;grid-template-columns:minmax(235px,35%) 1fr}.detailbody{display:grid;grid-template-columns:1fr 1fr}.params{margin:0}.modal{max-width:870px}}
+@media(max-height:500px){header{padding-top:6px}.bottom{height:42px;flex-direction:row}.searchRow{margin-top:4px}.line{margin-top:4px;min-height:36px}.modalhead,.modalfoot{min-height:40px;padding-block:3px}#cameraFootnote{width:auto;flex:1}.modalfoot [data-action=assign]{width:auto}}
+@media(max-width:365px){h1{font-size:21px}.camTools .secondary{padding-inline:5px}.bodyBadge{flex-wrap:wrap}.grid{gap:17px 10px}main{--gap:12px}}
