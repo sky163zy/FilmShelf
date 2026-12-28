@@ -16,7 +16,9 @@ OUT = HERE / 'build/generated'
 def stage(edition, dest):
     if edition == 'shared':
         py = OUT / 'python'
-        py.mkdir(parents=True, exist_ok=True)
+        if py.exists():
+            shutil.rmtree(py)
+        py.mkdir(parents=True)
         for name in ('bridge.py', 'legacy.py'):
             shutil.copyfile(ROOT / 'camera' / name, py / name)
         vendor = ROOT / 'camera/vendor'
@@ -24,10 +26,10 @@ def stage(edition, dest):
         shutil.copyfile(vendor / 'xt3.yaml', py / 'vendor/xt3.yaml')
         with ZipFile(vendor / 'modules.zip') as archive:
             archive.extractall(py)
-        (py / 'syncfx').mkdir(exist_ok=True)
-        for module in (ROOT / 'syncfx').glob('*.py'):
-            shutil.copyfile(module, py / 'syncfx' / module.name)
-        for name in ('SOURCES.md','DISCLAIMER.md'):
+        (py / 'recipeio').mkdir(exist_ok=True)
+        for module in (ROOT / 'recipeio').glob('*.py'):
+            shutil.copyfile(module, py / 'recipeio' / module.name)
+        for name in ('SOURCES.md','DISCLAIMER.md','FORMAT.md'):
             shutil.copyfile(ROOT / 'docs' / name, dest / name)
         shutil.copytree(ROOT / 'camera/LICENSES', dest / 'licenses')
         ui = dest / 'ui'
@@ -40,9 +42,6 @@ def stage(edition, dest):
         from public_library import build
         source = dest.parent / 'examples'
         build(source)
-    elif edition == 'full':
-        import os
-        source = Path(os.environ.get('FILMSHELF_LIBRARY', ROOT / 'Library')).resolve()
     else:
         raise ValueError(edition)
     db = sqlite3.connect((source / 'recipes.sqlite').as_uri() + '?mode=ro&immutable=1', uri=True)
@@ -53,8 +52,6 @@ def stage(edition, dest):
     db.close()
     if edition == 'community':
         assert len(rows) == 8 and all(r['original'] and r['author']=='FilmShelf' for r in rows)
-    elif len(rows) < 459:
-        raise ValueError("Full library unavailable")
     photos = dest / 'ui/photos'
     photos.mkdir(parents=True)
     for photo in {r['photoID'] for r in rows}:

@@ -5,8 +5,8 @@ import struct
 
 import bridge
 from bridge import legacy, ptp
-from syncfx import engine, network
-from syncfx.catalog import merge_library, preferences
+from recipeio import preferences
+from recipeio.exchange import Collection, Invalid
 
 PROFILES = {
     'X-T3': dict(count=7, kind='early', exact='5.11'),
@@ -87,23 +87,32 @@ class Transport:
 class Phone:
     def __init__(self, folder, catalog, prefs):
         self.root = Path(folder)
-        self.library = self.root / 'Library'
+
         data = json.loads(catalog)
         self.base = {r['id']: r for r in data['rows']}
         self.families = data['cameras']
+        self.library = Collection(self.root, self.base, self.families)
         self.prefs = preferences(json.loads(prefs))
         self.camera = self.pending = None
         self.read = False
 
     def snapshot(self, initial=True):
-        self.rows, models, updated = merge_library(self.base, self.families, engine.read_library(self.library))
-        result = dict(rows=list(self.rows.values()), cameras=models, updated=updated)
+        self.rows = self.library.rows()
+        result = dict(rows=list(self.rows.values()), cameras=self.families, storageError=self.library.error)
         if initial:
             result.update(usbProfiles=PROFILES, **self.prefs)
         return encode(result)
 
-    def article(self, key):
-        return self.rows.get(key, {}).get('source', '')
+    def add_file(self, raw):
+        try:
+            result=self.library.add(bytes(raw))
+            self.pending=None
+            return encode(result)
+        except Invalid as e:
+            return encode(dict(phase='error',field=e.field,index=e.index))
+
+    def export_file(self, req):
+        return self.library.export(json.loads(req))
 
     def identify(self, port):
         self.camera = self.pending = None
@@ -153,11 +162,3 @@ class Phone:
             self.pending = result.get('token')
         result.pop('directory', None)
         return encode(result)
-
-    def update(self, host, all_photos):
-        def progress(value):
-            host.progress(encode(value))
-        status = engine.sync(self.library, progress, host.cancelled, all_photos)
-        if status.get('phase') == 'done':
-            host.updated(self.snapshot(False))
-        progress(status)

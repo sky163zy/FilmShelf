@@ -8,7 +8,6 @@ from contextlib import closing
 import json
 import math
 from pathlib import Path
-import sqlite3
 import struct
 import tempfile
 
@@ -196,6 +195,7 @@ def jpeg(tiles):
 
 
 def build(output):
+    import sqlite3
     output.mkdir(parents=True, exist_ok=True)
     entries = list(recipes())
     catalog = output / "recipes.sqlite"

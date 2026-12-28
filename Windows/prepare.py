@@ -125,10 +125,10 @@ def application(output):
     for name in ('host.py', 'companion.py', 'develop.py', 'usb_camera.py'):
         copy(output, 'Windows/' + name)
     # Copy the engine code only, never its local cache or personal photos.
-    for source in sorted((ROOT / 'syncfx').glob('*.py')):
-        copy(output, 'syncfx/' + source.name)
-    if not (output / 'syncfx/engine.py').is_file():
-        raise ValueError('Missing library update engine')
+    for source in sorted((ROOT / 'recipeio').glob('*.py')):
+        copy(output, 'recipeio/' + source.name)
+    if not (output / 'recipeio/exchange.py').is_file():
+        raise ValueError('Missing offline recipe exchange')
     for suffix in ('*.css', '*.js', '*.html'):
         for source in (ROOT / 'App').glob(suffix):
             shutil.copyfile(source, output / 'UI' / source.name)
@@ -139,7 +139,7 @@ def application(output):
         copy(output, 'camera/WINDOWS.md')
     shutil.copytree(ROOT / 'camera/LICENSES', output / 'camera/LICENSES',
                     ignore=shutil.ignore_patterns('.*', '*.dylib'))
-    for name in ('docs/SOURCES.md', 'docs/DISCLAIMER.md'):
+    for name in ('docs/SOURCES.md', 'docs/DISCLAIMER.md', 'docs/FORMAT.md'):
         copy(output, name)
     for name in ('LICENSE', 'LICENSE.md', 'Windows/README.md', 'docs/WINDOWS.md'):
         if (ROOT / name).is_file():

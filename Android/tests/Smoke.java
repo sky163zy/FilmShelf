@@ -98,7 +98,7 @@ public class Smoke extends Instrumentation {
             Intent intent=new Intent().setClassName(id,"io.github.sky163zy.filmshelf.MainActivity");
             app=startActivitySync(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             runOnMainSync(()->web=find(app.getWindow().getDecorView()));
-            check("document.querySelector('.tile') && state.rows.length=="+(id.endsWith(".full")?459:8));
+            check("document.querySelector('.tile') && state.rows.length===8");
             check("document.querySelector('.tile img').naturalWidth>0 && document.body.scrollWidth<=innerWidth");
             shot("home");
             bounds(false);
@@ -125,6 +125,10 @@ public class Smoke extends Instrumentation {
             js("document.querySelector('.tile').click()");
             check("document.querySelector('.detailbody .hero img').naturalWidth>0");
             shot("detail");
+            js("document.querySelector('[data-action=shareRecipe]').click()");
+            check("LibraryUI.open() && document.querySelector('#ioScope').value==='single' && document.querySelector('[data-file=export]').innerText.includes('1')");
+            js("document.querySelector('#libraryPane button[data-file=close]').click()");
+            check("!LibraryUI.open() && state.detail");
             getUiAutomation().setRotation(UiAutomation.ROTATION_FREEZE_90);
             try {
                 check("innerWidth>innerHeight");
@@ -162,7 +166,10 @@ public class Smoke extends Instrumentation {
             js("cameraChanged({status:'offline'});navigate('settings');");
             check("document.querySelector('.syncLink')");
             js("document.querySelector('.syncLink').click()");
-            check("LibraryUI.open()");
+            check("LibraryUI.open() && document.querySelector('#ioFormat') && document.querySelector('.filePick')");
+            js("document.querySelector('#ioScope').value='examples';document.querySelector('#ioScope').dispatchEvent(new Event('change',{bubbles:true}))");
+            check("document.querySelector('[data-file=export]').innerText.includes('8')");
+            shot("exchange");
             back();
             check("!LibraryUI.open()");
             back();
@@ -173,7 +180,20 @@ public class Smoke extends Instrumentation {
             }
             js("document.querySelector('[data-action=clearFilters]')?.click();state.body='all';remember();render()");
             protocol();
-            result.putString("result","PASS "+id+" catalog, photos, details, language, USB guidance, C1-C7, filters and downloads panel");
+            String sample=js("JSON.stringify({rows:state.rows,cameras:state.cameras})");
+            String initial=Python.getInstance().getModule("json").callAttr("loads",sample).toString();
+            java.io.File temp=new java.io.File(app.getCacheDir(),"exchange-"+System.nanoTime());
+            PyObject phone=Python.getInstance().getModule("mobile").callAttr("Phone",temp.toString(),initial,"{}");
+            String input="name,zh,filmSimulation,models\nForest,森林,Provia,X-T3";
+            String feedback=phone.callAttr("add_file",input.getBytes("UTF-8")).toString();
+            if(!feedback.contains("added")) throw new AssertionError(feedback);
+            String snapshot=phone.callAttr("snapshot",false).toString();
+            org.json.JSONArray all=new org.json.JSONObject(snapshot).getJSONArray("rows");
+            String key=all.getJSONObject(all.length()-1).getString("id");
+            String request=new org.json.JSONObject().put("ids",new org.json.JSONArray().put(key)).put("format","csv").toString();
+            byte[] output=phone.callAttr("export_file",request).toJava(byte[].class);
+            if(!new String(output,"UTF-8").contains("森林")) throw new AssertionError("missing CSV name");
+            result.putString("result","PASS "+id+" catalog, photos, details, language, USB guidance, C1-C7, filters and exchanges panel");
             finish(Activity.RESULT_OK,result);
         } catch(Throwable e) {
             result.putString("error",android.util.Log.getStackTraceString(e));

@@ -20,7 +20,7 @@ javac --release 8 -cp "$jar:$chaquo" -d $tmp/classes tests/Smoke.java
 d8 --lib "$jar" --classpath "$chaquo" --min-api 28 --output $tmp/dex $tmp/classes/io/github/sky163zy/tests/*.class
 for edition in "${@:-community}";do
   id=io.github.sky163zy.filmshelf
-  if [ "$edition" = full ];then id=$id.full;fi
+  [ "$edition" = community ]
   echo "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" package=\"io.github.sky163zy.tests\"><uses-sdk android:minSdkVersion=\"28\" android:targetSdkVersion=\"35\"/><application/><instrumentation android:name=\".Smoke\" android:targetPackage=\"$id\"/></manifest>" > $tmp/AndroidManifest.xml
   aapt2 link -A $tmp/fixtures -I "$jar" --manifest $tmp/AndroidManifest.xml -o $tmp/smoke.apk
   (cd $tmp/dex; zip -q ../smoke.apk classes.dex)
@@ -28,7 +28,7 @@ for edition in "${@:-community}";do
   adb install --no-incremental -r "$tmp/smoke.apk"
   adb shell am instrument -e edge "${EDGE_SWIPE:-false}" -w io.github.sky163zy.tests/.Smoke | tee "$tmp/$edition.log"
   grep -q "result=PASS $id " "$tmp/$edition.log"
-  for img in home keyboard landscape detail usb banks; do
+  for img in home keyboard landscape detail usb banks exchange; do
     adb exec-out cat "/sdcard/Android/data/$id/files/$img.png" > "$tmp/$edition-$img.png"
   done
 done

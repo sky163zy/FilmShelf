@@ -6,24 +6,18 @@
 
 > **连接相机前**　请先在相机的「连接设定 → 连接模式」中将 USB 模式设为「USB RAW 转换／备份恢复」，再用数据线直连电脑或支持 OTG 的安卓手机。如果已连接，请在没有读写任务时拔下数据线，设置后重新连接。关闭其他占用相机的软件，再打开「我的相机」。
 
-## Android 公开测试版
+## 1.7.0 · 本地配方导入与导出
 
-[下载 Android 1.6.0](https://github.com/sky163zy/FilmShelf/releases/tag/v1.6.0) · [下载 macOS 和 Windows 1.5.1](https://github.com/sky163zy/FilmShelf/releases/tag/v1.5.1)
+[下载 1.7.0](https://github.com/sky163zy/FilmShelf/releases/tag/v1.7.0) · [格式与示例](docs/FORMAT.md) · [Android 指南](Android/README.md)
 
-安卓端需要 Android 9 及以上和 ARM64 处理器，适配三键与手势导航。在「设置」获取配方、样片及增量更新。USB 直连首批尝试 X-T3、X-T2、X-T20 的 C1–C7 读写与整机备份恢复。仅通过模拟测试，X-T20 可能忽略自定义设置。首次写入前请先使用富士官方工具另存备份，并阅读[固件要求和操作说明](Android/README.md)。蓝牙、RAW 冲洗和 JPEG 导出暂未提供。
+公开版内置 8 套原创双语配方及程序绘制的配色示意图。所有配方操作在本机进行，不访问外部配方网站。旧版的在线采集和更新功能已移除，升级不会删除或自动加载旧版缓存。
 
-## 从 Fuji X Weekly 获取公开配方
+1. 在桌面左栏、安卓胶片库或「设置」中打开 **导入与导出**，选择本地 JSON 或 CSV。可先导出「原创示例」作为模板，表格文件请保存为 CSV UTF-8。
+2. 相同配方自动跳过，同名不同参数分别保存。无法识别的字段或机型会中止整批导入，已有配方保留。文件中的适配机型由用户提供，请核对后再应用。
+3. 在详情页导出单套，或选择全部配方、收藏、已导入、原创示例。只交换文字及参数，不包含相机设置备份、个人照片或收藏标记。作者和来源仅作文字展示。
+4. Mac 导入库位于 `~/Library/Application Support/FilmShelf/Public/Imported`，Windows 为 `%LOCALAPPDATA%\FilmShelf\Public\Imported`。Android 使用应用私有目录，请在卸载前自行导出。
 
-1. 在桌面版左栏或安卓版「设置」中打开 **获取公开配方**，点击 **一键获取**。应用读取 [Fuji X Weekly 配方目录](https://fujixweekly.com/recipes/)，在本机提取公开设置、作者、原文链接和代表样片，无需登录。订阅文章中未公开的参数会被跳过。
-2. 如需更多图片，勾选 **同时下载文中全部可识别样片**。默认先为每款匹配代表样片，同一篇文章的多个版本可能共用照片。额外图片按文章分组，部分照片可能来自同文其他版本。用详情页的左右箭头查看，点击图片放大。完整图库可能需要数 GB 空间及数小时。下载过程可以暂停，或关掉进度面板继续使用应用。
-3. 日后从 **检查更新 → 增量更新** 手动获取新内容。应用比较分区、文章修改时间与本地记录，复用已解析的条目和已保存的图片，重试缺图和失败条目。缺少修改时间的文章每 30 天重新检查。中断后再次点击获取即可继续，勾选相同的图库选项可补齐图片。
-
-启动应用不会自动访问网站。获取时仅向 Fuji X Weekly 和它使用的 WordPress 图片服务请求公开内容。程序不读取登录凭据，不上传你的照片、收藏或相机备份。已保存的库可离线使用。网站改版、限流、失效图片或不支持的格式可能导致部分条目暂缺，实际数量以更新结果为准。
-
-- macOS 本地路径为 `~/Library/Application Support/FilmShelf/Library`。
-- Windows 本地路径为 `%LOCALAPPDATA%\FilmShelf\Library`。
-
-应用在本机根据参数生成中文名和双语简介。点击配方详情中的原文链接可核对实际参数和摄影署名。请在有权使用的范围内保存并仅作个人查阅，勿将下载内容、缓存或备份提交至 GitHub。
+Android 9+ ARM64 支持 USB OTG、三键与手势导航。安卓端目前仅对 X-T3、X-T2 和 X-T20 开放实验性通信，通过了模拟测试，尚未实机确认。RAW 冲洗和批量 JPEG 导出仅限桌面版。
 
 ## 使用
 
@@ -40,17 +34,13 @@
 - 「已读取」显示上次读取的机内名称，未命名时显示基础胶片模拟。「参数一致」表示可同步字段已经匹配，未执行写入。「已核对」表示写入后回读通过，或此次读取与本机已核对的记录一致。若提示「写入未确认」，先重新读取并核对机内设置，勿直接重试。
 - 完整配方名称保存在本机。重新连接后点击「读取并备份」，仅当机身、固件、档位和参数匹配时显示对应记录。其他软件或手动设置的档位不根据基础胶片模拟猜测配方名。
 
-## 公开版内容和出处
+## 来源与使用权限
 
-公开版自带 **8 套 FilmShelf 原创示例**、双语说明和程序生成的配色示意图，可完全离线使用。感谢 Ritchie Roesch 及 [Fuji X Weekly](https://fujixweekly.com/recipes/) 的配方作者、摄影师。
-
-[来源索引](docs/SOURCES.md)收录 **459 条署名记录，对应 374 篇原文**，可按配方名找到作者、版本和原文。公开版不随附第三方配方库、照片、文章或译文。请遵守作者的[配方署名要求](https://fujixweekly.com/2021/01/11/dont-steal-my-stuff/)和[图文使用说明](https://fujixweekly.com/2019/12/19/tis-the-season-for-stealing/)。
-
-FilmShelf 为独立项目，与 FUJIFILM、Fuji X Weekly 和各配方作者无隶属或代言关系。使用前请阅读[中英免责声明](docs/DISCLAIMER.md)及[相机组件许可与致谢](camera/LICENSES/NOTICE.md)。
+请仅导入及分享有权使用的资料。请勿提交私人数据库、备份和照片。参阅[示例来源](docs/SOURCES.md)、[免责声明](docs/DISCLAIMER.md)和[相机组件许可与致谢](camera/LICENSES/NOTICE.md)。
 
 ## 构建公开版
 
-Windows 10 / 11 x64 需要 Python 3.9 及以上、.NET Framework 4.8 和 WebView2 运行时。双击 MSI 安装，或将 ZIP 完整解压后启动 `FilmShelf.exe`。详见 [Windows 构建与测试说明](Windows/README.md)。
+Windows 10 / 11 x64 需要 Python 3.9 及以上、.NET Framework 4.8 和 WebView2 运行时。将 ZIP 完整解压后启动 `FilmShelf.exe`。详见 [Windows 构建与测试说明](Windows/README.md)。
 
 ```powershell
 python Windows/build.py --smoke
@@ -65,10 +55,6 @@ Apple 芯片 Mac 需要 Xcode 命令行工具和 python.org 的 Python 3.14 univ
 
 ## English
 
-FilmShelf is an independent offline app for Android ARM64, Windows x64 and Apple silicon Macs. The [Android preview](Android/README.md) supports button and gesture navigation with experimental USB OTG access for the X-T3, X-T2 and X-T20. RAW processing and JPEG export require the desktop app. Browse eight original bilingual examples, filter by camera, compare simulated looks against your RAW files and export JPEGs in batches. The [bibliography](docs/SOURCES.md) links to the original articles and credits their creators. Third-party photos, articles, translations and recipe databases are excluded from the public distribution.
+FilmShelf runs offline on Android ARM64, Windows x64 and Apple silicon Macs. The public edition ships with eight original examples and generated illustrations. Open **Import & export** to exchange local UTF-8 JSON or CSV files. Export examples for a template. See the [format guide](docs/FORMAT.md). No website importer or automatic migration of old caches is included.
 
-Use **Get recipes → Download all** to save publicly accessible Fuji X Weekly settings and a representative sample locally. Select **Include all identifiable article photos** to fetch additional images. Use **Check for updates** for incremental refreshes or to resume. Bilingual parameter summaries are generated locally. Photos and articles belong to their creators. Respect the source site's terms and do not redistribute downloaded material.
-
-Before connecting the camera, set Connection Setting → Connection Mode to USB RAW CONV./BACKUP RESTORE. Then connect it directly to your computer or OTG phone with a USB data cable.
-
-Experimental USB support depends on the model, firmware and driver. Some cameras receive a complete settings backup. Save an independent backup first, compare displayed values with the camera and read the [disclaimer](docs/DISCLAIMER.md) before writing. FilmShelf has no affiliation with FUJIFILM or Fuji X Weekly.
+Desktop builds support RAW previews and JPEG batch export. Before connecting, set USB mode to **USB RAW CONV./BACKUP RESTORE**. Save an independent manufacturer backup first. Experimental USB transfers may overwrite unrelated settings. Check the [device notes](camera/README.md) and [disclaimer](docs/DISCLAIMER.md).

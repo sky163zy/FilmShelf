@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from prepare import ROOT, prepare
 
-VERSION = '1.5.1'
+VERSION = '1.7.0'
 
 
 def compile_app(app):
@@ -34,7 +34,7 @@ def verify(app, smoke):
     python = [app / 'runtime/python.exe', '-I', '-B']
     # Resolve imports against the staged bundle, even for a headless build.
     subprocess.run(python + ['-c', 'import os,sys,numpy,rawpy,sqlite3,ssl,PIL.ImageCms; '
-                            'sys.path.insert(0,os.getcwd()); from syncfx.engine import read_library,sync'],
+                            'sys.path.insert(0,os.getcwd()); from recipeio.exchange import Collection'],
                    cwd=app, check=True)
     for script in (['camera/test_windows.py', '-q'],
                    ['-m', 'unittest', 'discover', '-s', 'Windows/tests', '-q']):
@@ -63,8 +63,8 @@ def package(app, destination):
                         src.suffix not in ('.log', '.pyc') and not src.name.startswith('.')):
                     archive.write(src, 'FilmShelf/' + src.relative_to(app).as_posix())
         with ZipFile(part) as archive:
-            for required in ['FilmShelf.exe', 'runtime/python.exe', 'Windows/host.py', 'syncfx/engine.py',
-                             'UI/index.html', 'recipes.sqlite', 'docs/SOURCES.md', 'docs/DISCLAIMER.md']:
+            for required in ['FilmShelf.exe', 'runtime/python.exe', 'Windows/host.py', 'recipeio/exchange.py',
+                             'UI/index.html', 'recipes.sqlite', 'docs/SOURCES.md', 'docs/DISCLAIMER.md', 'docs/FORMAT.md']:
                 archive.getinfo('FilmShelf/' + required)
             damaged = archive.testzip()
             if damaged:

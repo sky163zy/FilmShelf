@@ -12,9 +12,9 @@ PYTHON = Path(os.environ.get('FILMSHELF_PYTHON_FRAMEWORK',
 STDLIB = PYTHON / 'lib/python3.14'
 INSTALL_ID = '@executable_path/../Frameworks/libFilmPython.dylib'
 # Only include stdlib extensions with system dependencies. hashlib uses
-# CPython's own hash modules. HTTPS is handled by /usr/bin/curl on macOS.
+# CPython's own hash modules.
 EXTENSIONS = """
-_asyncio _bisect _blake2 _bz2 _ctypes _elementtree _heapq _hmac _interpreters _json _md5
+_csv _asyncio _bisect _blake2 _bz2 _ctypes _elementtree _heapq _hmac _interpreters _json _md5
 _pickle _posixsubprocess _queue _random _scproxy _sha1 _sha2 _sha3 _socket _struct _uuid
 array binascii fcntl grp math pyexpat select unicodedata zlib
 """.split()
@@ -23,25 +23,7 @@ asyncio collections compression concurrent ctypes email encodings html http impo
 json logging pathlib re string sysconfig tomllib unittest urllib xml zipfile
 """.split()
 
-# Exercise lazy imports, XML/HTML parsing, concurrency and subprocess support
-# in the actual isolated interpreter without opening a network connection.
-CATALOG_CHECK = r'''
-import datetime, email.utils, fcntl, hashlib, html.parser, http.client, ipaddress
-import json, random, re, secrets, shutil, signal, socket, subprocess, tempfile
-import threading, unicodedata, urllib.request, urllib.error, urllib.parse, urllib.robotparser
-import xml.etree.ElementTree as ET
-import xml.parsers.expat
-from concurrent.futures import ThreadPoolExecutor
-rules = urllib.robotparser.RobotFileParser()
-rules.parse(['User-agent: *', 'Disallow: /private/'])
-url = urllib.parse.urljoin('https://example.invalid/', 'private/recipe')
-assert not rules.can_fetch('FilmShelf', urllib.request.Request(url).full_url)
-html.parser.HTMLParser().feed('<p>FilmShelf &amp; samples</p>')
-assert ET.fromstring('<url><loc>sample</loc></url>').findtext('loc') == 'sample'
-with ThreadPoolExecutor(max_workers=1) as pool:
-    assert pool.submit(hashlib.sha256, b'data').result().digest() == hashlib.sha256(b'data').digest()
-assert b'https' in subprocess.check_output(['/usr/bin/curl', '-q', '--version']).lower()
-'''
+CATALOG_CHECK = "import csv, hashlib, json, tempfile, os, re, io, math"
 
 
 def command(*args):
@@ -119,7 +101,7 @@ def build(app):
     if paths != [str(contents), str(runtime / 'python314.zip'), str(frameworks)]:
         raise RuntimeError('Unexpected Python paths: '+repr(paths))
     check('-c', CATALOG_CHECK)
-    print('PASS isolated catalog helper, HTML, XML, URL rules and system curl')
+    print('PASS isolated catalog helper, local JSON and CSV')
     response = json.loads(check(bridge))
     if not response.get('ok'):
         raise RuntimeError(response)

@@ -9,7 +9,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: System.Reflection.AssemblyVersion("1.5.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.7.0.0")]
 [assembly: System.Reflection.AssemblyProduct("FilmShelf")]
 [assembly: System.Reflection.AssemblyTitle("FilmShelf")]
 
@@ -72,16 +72,6 @@ sealed class FilmShelf : Form
             await page.EnsureCoreWebView2Async(env);
             var core = page.CoreWebView2;
             core.SetVirtualHostNameToFolderMapping("filmshelf.invalid", Path.Combine(root,"UI"),CoreWebView2HostResourceAccessKind.Deny);
-            if(!smoke) {
-                // Only the photo subtree is exposed. DenyCors permits <img>
-                // display but blocks cross-origin script access to local files.
-                string pictures = Path.Combine(profile,"Library","photos");
-                try { Directory.CreateDirectory(pictures); }
-                catch(UnauthorizedAccessException) { } // The bundled library still works.
-                catch(IOException) { }
-                if(Directory.Exists(pictures))
-                    core.SetVirtualHostNameToFolderMapping("pictures.invalid", pictures, CoreWebView2HostResourceAccessKind.DenyCors);
-            }
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.AreHostObjectsAllowed = false;
@@ -180,6 +170,18 @@ sealed class FilmShelf : Form
                 return;
             }
             if(op=="prefs") en=Get(req,"lang")=="en";
+            if(op=="recipeImport" || op=="recipeExport") {
+                bool importing=op=="recipeImport";
+                string ext=Get(req,"format")=="csv" ? "csv" : "json";
+                using(FileDialog dlg = importing ? (FileDialog)new OpenFileDialog { CheckFileExists=true }
+                    : new SaveFileDialog { OverwritePrompt=true, DefaultExt=ext, FileName="FilmShelf."+ext }) {
+                    dlg.Filter=importing ? "JSON / CSV|*.json;*.csv" : ext.ToUpperInvariant()+"|*."+ext;
+                    dlg.RestoreDirectory=true;
+                    string path=dlg.ShowDialog(this)==DialogResult.OK ? dlg.FileName : null;
+                    Send(new { request=req, recipePath=path });
+                }
+                return;
+            }
             if(op=="photoOpen") {
                 using(var dlg = new OpenFileDialog { Multiselect=true, CheckFileExists=true, RestoreDirectory=true,
                     Filter="Photos |*.raf;*.jpg;*.jpeg;*.png;*.tif;*.tiff" }) {

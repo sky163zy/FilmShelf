@@ -184,3 +184,11 @@ input[type=checkbox]{accent-color:var(--forest);margin:0}
 .noPhoto{display:grid;place-items:center;aspect-ratio:1.5;background:var(--light);color:var(--muted);border-radius:10px}
 .sampleNav{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:9px}
 .sampleNav .square{height:27px;width:30px}
+
+.fileOptions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 14px}
+.syncBody .fileOptions label{margin:0;flex:auto}
+.fileOptions select{width:100%;min-height:40px}
+.filePick{margin:14px 0 0;width:100%;min-height:42px}
+.recipeSource,.story h2,.caption strong,.story small{overflow-wrap:anywhere}
+#libraryPane[hidden]{display:none}
+#libraryPane{z-index:100}

@@ -41,7 +41,7 @@ const options=(list,current)=>list.map(([key,text])=>`<option value="${h(key)}" 
 const select=(id,items,current,title)=>`<label class="select"><select id="${id}" aria-label="${title}">${options(items,current)}</select>${icon('down',15)}</label>`;
 const heading=view=>view==='all'?t('全部配方','All recipes'):view==='favorites'?t('我的收藏','Favorites'):view==='studio'?t('RAW 冲洗','RAW Studio'):h(view);
 function sidebar(){
- const counts={},available=Shelf.modelRows(state.rows,state);
+ const counts=Object.create(null),available=Shelf.modelRows(state.rows,state);
  for(const r of available){
    const f=Shelf.family(r.settings.filmSimulation);
    counts[f]=(counts[f]||0)+1;
@@ -82,7 +82,7 @@ function gallery(){
  $('#content').innerHTML=`<div class="${state.layout}">${list.map(r=>{
     return `<article>${button('detail',`<img loading="lazy" draggable="false" src="${photo(r)}" alt=""><div class="caption"><strong>${h(r.name)}</strong><p>${h(r.zh)} <span>·</span> ${t('基于 ','')}${h(r.settings.filmSimulation)}</p>${Bodies.badge(r)}</div>`,r.name+' · '+r.zh,'tile',`data-id="${r.id}"`)}
     ${heart(r)}</article>`;
- }).join('')}</div><div class="credit">${t('共','')} ${list.length} ${t('套配方','recipes')} · ${state.rows.every(r=>r.original)?t('FilmShelf 原创示例 · 配图为色彩示意','FilmShelf originals · Color illustrations'):t('配方与样片来源','Recipes and images via')+' Fuji X Weekly'}<br>${t('独立项目，与富士及 Fuji X Weekly 无隶属关系。冲洗效果为模拟，写入相机前请先备份。','Independent project, unaffiliated with Fujifilm or Fuji X Weekly. Simulated rendering. Back up before USB writes.')}</div>`;
+ }).join('')}</div><div class="credit">${t('共','')} ${list.length} ${t('套配方','recipes')} · ${state.rows.every(r=>r.original)?t('FilmShelf 原创示例 · 配图为色彩示意','FilmShelf originals · Color illustrations'):t('本地配方 · 配图为色彩示意','Local recipes · Color illustrations')}<br>${t('独立项目。冲洗效果为模拟，写入相机前请先备份。','Independent project. Simulated rendering. Back up before writing.')}</div>`;
 }
 function params(values,keys) {
  return `<dl>${keys.filter(k=>values[k]!=null).map(k=>`<div><dt>${h(Shelf.label(k,state.lang))}</dt><dd>${h(Shelf.value(k,values[k],state.lang))}</dd></div>`).join('')}</dl>`;
@@ -106,9 +106,10 @@ function detail(){
  <div class="detailbody"><div class="story">${LibraryUI.hero(r)}
  <h2>${h(r.name)}</h2><div class="sub">${h(r.zh)}</div>
  <p>${h(t(r.zhText,r.enText))}</p>${notes.map(n=>`<p class="note">${h(n)}</p>`).join('')}
- ${!r.localPhoto&&r.photoID!==r.id?`<p class="sub">${t('样片与同文主配方共用，仅供参考。','Reference image shared with the main recipe in the same article.')}</p>`:''}
- <small>${h(r.author)} · ${h(r.date)}</small>
- ${r.original?t('原创配方 · 示意图','Original recipe · Illustration'):button('article','Fuji X Weekly '+icon('link',13),t('在浏览器打开原文','Open source in browser'),'source',`data-id="${r.id}"`)}</div>
+ <small>${h([r.author,r.date].filter(Boolean).join(' · '))}</small>
+ <p class="sub">${r.original?t('原创配方 · 示意图','Original recipe · Illustration'):t('本地导入 · 机型由文件提供，请自行核对','Imported · Check listed models before use')}</p>
+ ${r.source?`<p class="sub recipeSource">${h(r.source)}</p>`:''}
+ ${button('shareRecipe',t('导出此配方…','Export this recipe…'),'','secondary',`data-id="${r.id}"`)}</div>
  <div class="params">${Bodies.explanation(r)}${info(Shelf.settingsFor(r,Bodies.activeModel()),r.secondSettings?t('第一次曝光','First exposure'):t('图像质量设置','Image quality settings'))}
  ${r.secondSettings?info(r.secondSettings,t('第二次曝光 · 手动设置','Second exposure · Manual')):''}${raw}</div></div>
  <div class="modalfoot"><small id="cameraFootnote">${Bodies.footnote(r)}</small>
@@ -313,7 +314,7 @@ document.addEventListener('click',event=>{
  if(state.detail&&!el.closest('#overlay'))return;
  switch(action){
  case 'libraryPane':LibraryUI.show();break;
- case 'sample':LibraryUI.move(Number(value));break;
+ case 'shareRecipe':LibraryUI.show(id);break;
  case 'useRecipe':StudioUI.useRecipe(id);break;
  case 'navigate':navigate(value);break;
  case 'language':state.lang=value;remember();render(false);break;
@@ -323,7 +324,7 @@ document.addEventListener('click',event=>{
     state.favorites=state.favorites.includes(id)?state.favorites.filter(k=>k!==id):[...state.favorites,id];
     remember();render(false);break;
  case 'detail':state.detail=id;detail();break;
- case 'article':post('article',{id});break;
+
  case 'next':changeDetail(1);break;
  case 'prev':changeDetail(-1);break;
  case 'close':state.detail=null;detail();break;
@@ -390,10 +391,6 @@ window.startShelf=function(data){
  render();
 };
 function applyShelf(data){
- if(data.syncStatus)LibraryUI.status(data.syncStatus);
- const picks=['kodachrome-64','kodak-gold-200','kodak-portra-400-v2','cinematic-negative','fujicolor-pro-400h','ilford-hp5-plus','mccurry-kodachrome','vintage-eterna','kodak-vision3-250d'];
- const rank=r=>{const i=picks.indexOf(r.id);return i<0?picks.length:i};
- data.rows.sort((a,b)=>rank(a)-rank(b));
  Object.assign(state,data);
  state.modelCounts={};
  for(const r of state.rows)for(const model of r.models)state.modelCounts[model]=(state.modelCounts[model]||0)+1;

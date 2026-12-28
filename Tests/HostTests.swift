@@ -23,11 +23,16 @@ import ImageIO
                 precondition(image.width > 0 && image.height > 0)
             }
             print("PASS eight original bilingual examples with decodable JPEG illustrations")
-        } else {
-            precondition(shelf.rows.count >= 459)
-            let gold = shelf.recipe("kodak-gold-200")!
-            precondition(gold["zh"] as? String == "柯达金 200")
-            precondition((gold["settings"] as? [String:String])?["wbRed"] == "+4")
+            let temp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at:temp,withIntermediateDirectories:true)
+            defer {try? FileManager.default.removeItem(at:temp)}
+            let file=temp.appendingPathComponent("配方.csv")
+            try "name,filmSimulation,models\n春风,Provia,X-T3".write(to:file,atomically:true,encoding:.utf8)
+            let result=try Host.exchange(shelf,path,temp,["action":"recipeImport"],file.path)
+            guard let rows=result["rows"] as? [Object], rows.count==9, let id=rows.last?["id"] as? String else {throw ShelfError.catalog}
+            let saved=try Host.exchange(shelf,path,temp,["action":"recipeExport","ids":[id],"format":"json"],temp.appendingPathComponent("copy.json").path)
+            precondition(saved["count"] as? Int == 1)
+            print("PASS native helper CSV import and JSON export")
         }
         precondition(shelf.cameras["III"]?.contains("X-T2") == true)
         precondition(shelf.cameras["III"]?.contains("X-T20") == true)

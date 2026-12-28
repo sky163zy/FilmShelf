@@ -1,107 +1,81 @@
 'use strict';
 const LibraryUI=(()=>{
- let job={}, expanded=false, allPhotos=false, selected='', page=0;
  const pane=()=>$('#libraryPane');
- const active=()=>['directory','recipes','photos','saving','stopping'].includes(job.phase);
- const photoURL=id=>(window.Handset?'/sample/':onWindows?'https://pictures.invalid/':'filmshelf://sample/')+id+'.jpg';
- const placeholder="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="420" height="280"><rect width="100%" height="100%" fill="#e7ece8"/><g fill="none" stroke="#9daea3" stroke-width="4"><rect x="178" y="115" rx="5" width="64" height="50"/><path d="M180 155l14-16 12 11 11-14 22 23"/><circle cx="200" cy="129" r="4"/></g></svg>');
+ const entry=()=>button('libraryPane',icon('layers',19)+'<span>'+t('导入与导出','Import & export')+'<small>JSON · CSV</small></span>'+icon('next',14),'','syncLink');
+ let opened=false, working=false, job={}, scope='all', format='json', single='';
  function photo(r){
-   if(r.missingPhoto||!/^[A-Za-z0-9_-]+$/.test(r.photoID))return placeholder;
-   return r.localPhoto?photoURL(r.photoID):`photos/${r.photoID}.jpg`;
- }
- const samples=r=>(r.samples||[]).filter(k=>/^[a-f0-9]{32}$/.test(k));
- function current(r){
-   if(r.id!==selected){selected=r.id;page=0}
-   const id=samples(r)[page-1];
-   return id?photoURL(id):photo(r);
+   if(r.original && /^shelf-[a-z0-9-]+$/.test(r.photoID))return 'photos/'+r.photoID+'.jpg';
+   const c=Shelf.colors[Shelf.family(r.settings.filmSimulation)]||'#527a6c';
+   return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><rect width="300" height="200" fill="#f2ebe0"/><circle cx="215" cy="61" r="36" fill="${c}"/><path d="M0 120 Q60 45 150 125T300 90V200H0" fill="${c}" opacity=".6"/><path d="M0 151Q120 196 206 133T300 126V200H0" fill="#183733" opacity=".8"/></svg>`);
  }
  function hero(r){
-   const count=samples(r).length+1;
-   if(r.missingPhoto)return `<div class="noPhoto">${t('暂缺样片，可稍后更新','Sample unavailable. Retry the update later.')}</div>`;
-   return `<button class="hero" data-action="zoom"><img src="${current(r)}" alt="${h(r.name)}">${icon('expand',17)}</button>`+
-      (count>1?`<div class="sampleNav">${button('sample',icon('prev',14),t('上一张','Previous photo'),'square','data-value="-1"')}<small>${t('原文样片','Article photos')} &nbsp; ${page+1} / ${count}</small>${button('sample',icon('next',14),t('下一张','Next photo'),'square','data-value="1"')}</div>`:'');
+   return `<button class="hero" data-action="zoom"><img src="${photo(r)}" alt="${h(r.name)}">${icon('expand',17)}</button>`;
  }
- function move(step){
-   const r=byID(state.detail);
-   if(!r)return;
-   const count=samples(r).length+1;
-   page=(page+step+count)%count;
-   $('.hero img').src=current(r);
-   $('.sampleNav small').textContent=t('原文样片','Article photos')+'   '+(page+1)+' / '+count;
- }
- const stamp=()=>state.updated?new Date(state.updated).toLocaleDateString(t('zh-CN','en-US')):'';
- function stage(){
-   return ({directory:t('检查公开目录','Checking indexes'),recipes:t('配方与样片','Recipes and photos'),
-     photos:t('下载文中样片','Article photos'),saving:t('保存到本机','Saving locally'),
-     stopping:t('正在暂停','Pausing')})[job.phase]||'';
- }
- const detailCount=()=>job.total?`${job.current} / ${job.total}`:'';
- function entry(){
-   const ready=state.updated||job.phase==='done';
-   const label=active()?stage():job.phase==='cancelled'?t('继续下载','Resume download'):
-       job.phase==='error'?t('重新获取','Retry download'):ready?t('检查更新','Check for updates'):t('获取公开配方','Get recipes');
-   return button('libraryPane',icon('reload',19)+`<span>${label}<small>${active()?detailCount():'Fuji X Weekly'}</small></span>`+icon('next',14),'','syncLink');
+ function selected(key){
+   return state.rows.filter(r=>key==='all'||key==='single'&&r.id===single||
+      key==='favorites'&&state.favorites.includes(r.id)||key==='local'&&r.imported||key==='examples'&&r.original);
  }
  function outcome(){
-   if(active())return `<b>${stage()}<span>${detailCount()}</span></b><progress ${job.total?`value="${job.current}" max="${job.total}"`:''}></progress>
-     <small>${h(job.name||'')}${job.downloaded?` · ${t('已下载样片','Images saved')} ${job.downloaded}`:''}</small>`;
-   if(job.phase==='error')return `<p class="syncWarn">${h(t(job.zh,job.en))}</p>`;
-   if(job.phase==='cancelled')return t('已暂停。下次获取会复用已保存的文章和样片。','Paused. Saved articles and images will be reused.');
-   if(job.phase==='done'){
-     const more=job.failed||job.missing;
-     return `<b>${more?t('已保存可用内容','Available items saved'):t('配方库已更新','Library updated')}</b>
-       <p>${t(`网站配方 ${job.count} 套，新增 ${job.added} 套，更新 ${job.changed} 套。新下载 ${job.downloaded} 张样片。`,
-         `${job.count} recipes from the site, ${job.added} added, ${job.changed} updated. ${job.downloaded} photos downloaded.`)}</p>`+
-       (more?`<p class="syncWarn">${t(`暂缺 ${job.failed} 篇文章、${job.missing} 项样片。稍后可重试。`,`${job.failed} articles and ${job.missing} photo requests unavailable. Retry later.`)}</p>`:'')+
-       (job.skipped?`<small>${t('已跳过非公开参数文章','Skipped restricted articles')} · ${job.skipped}</small>`:'');
-   }
-   return state.updated?t('最近更新','Last update')+' · '+stamp():t('首次获取需要几分钟，可在后台继续浏览。','The first download takes several minutes. You can keep browsing.');
+    if(working)return t('正在处理文件…','Working…');
+    if(job.phase==='saved')return t(`已导出 ${job.count} 套配方。`,`Exported ${job.count} recipes.`);
+    if(job.phase==='added')return t(`已添加 ${job.count} 套，跳过 ${job.skipped} 套重复配方。`,`Added ${job.count}. Skipped ${job.skipped} duplicates.`);
+    if(job.phase==='error'){
+       const info={storage:t('本地库异常，请先备份并检查文件。','Check local storage before importing.'),
+         count:t('配方总数不能超过 1000 套。','The library limit is 1,000 recipes.'),
+         size:t('文件为空或超过 4 MiB。','File is empty or over 4 MiB.'),
+         columns:t('请检查表头和列数。','Check column names and count.'),
+         models:t('机型名称无法识别，请核对机型筛选列表。','Check camera names against the filter list.')}[job.field];
+       return `<span class="syncWarn">${job.index?t('第 '+job.index+' 条 · ','Row '+job.index+' · '):''}${info||t('操作失败，请检查格式、文件权限和空间。','Check file format, permissions and disk space.')} ${h(job.field||'')}</span>`;
+    }
+    return t('相同配方自动跳过，同名但参数不同的配方会分别保存。','Duplicates are skipped. Different versions keep their own entries.');
  }
  function refresh(){
-   const mount=$('#syncEntry');
-   if(mount)mount.innerHTML=entry();
-   if(!expanded)return;
-   const live=$('#syncLive');
-   if(live&&active()&&job.phase!=='stopping'&&$('#pauseFetch')){
-     live.innerHTML=outcome();return;
-   }
-   const ready=state.updated||job.phase==='done';
-   const title=ready?t('更新公开配方','Update recipes'):t('获取公开配方','Get public recipes');
-   const start=job.phase==='cancelled'?t('继续下载','Resume'):job.phase==='error'||job.failed||job.missing?
-      t('重试','Retry'):ready?t('增量更新','Check for updates'):t('一键获取','Download all');
-   pane().innerHTML=`<div class="shade" data-sync="hide"></div><section class="modal syncModal" role="dialog" aria-modal="true" aria-labelledby="syncTitle">
-    <div class="modalhead">${icon('reload',21)}<h2 id="syncTitle">${title}</h2><button class="square" data-sync="hide" aria-label="${t('关闭','Close')}">${icon('close',18)}</button></div>
-    <div class="syncBody"><h3>Fuji X Weekly</h3>
-    <p>${t('将公开配方、拍摄参数和代表样片保存在这台电脑上。后续只获取新增、变动或缺失的内容。','Save public recipes, settings and sample photos to this computer. Later updates fetch new, modified or missing content.')}</p>
-    <label><input type="checkbox" id="allSamples" ${allPhotos?'checked':''} ${active()?'disabled':''}>${t('同时下载文中全部可识别样片','Include all identifiable article photos')}</label>
-    <small>${t('额外样片会占用更多空间，下载时间可能超过一小时。','Additional photos require more storage and may take over an hour.')}</small>
-    <div id="syncLive" role="status">${outcome()}</div>
-    <small>${t('仅供个人离线查阅。署名和原文链接见配方详情。请尊重作者权益，未经许可请勿转载。','For personal offline use. Credits and source links appear in recipe details. Respect creators’ rights and do not redistribute without permission.')}</small>
-    </div><div class="modalfoot">${active()?`<button id="pauseFetch" class="secondary" data-sync="pause" ${job.phase==='stopping'?'disabled':''}>${t('暂停','Pause')}</button>
-      <button class="primary" data-sync="hide">${t('后台下载','Continue in background')}</button>`:
-      `<button class="secondary" data-sync="hide">${job.phase==='done'?t('完成','Done'):t('取消','Cancel')}</button><button class="primary" data-sync="start">${start}</button>`}</div></section>`;
+   if(!opened)return;
+   const scopes=[['all',t('全部配方','All recipes')],['favorites',t('我的收藏','Favorites')],['local',t('已导入','Imported')],['examples',t('原创示例','Examples')]];
+   if(single)scopes.unshift(['single',t('当前配方','This recipe')]);
+   const count=selected(scope).length;
+   pane().innerHTML=`<div class="shade" data-file="close"></div>
+   <section class="modal syncModal" role="dialog" aria-modal="true" aria-labelledby="ioTitle">
+    <div class="modalhead"><h2 id="ioTitle">${t('导入与导出','Import & export')}</h2><button class="square" data-file="close" aria-label="${t('关闭','Close')}">${icon('close')}</button></div>
+    <div class="syncBody">
+     <h3>${t('从文件添加配方','Import from file')}</h3>
+     <p>${t('支持 UTF-8 的 JSON 和 CSV，最大 4 MiB。可先导出原创示例作为模板。','UTF-8 JSON or CSV, up to 4 MiB. Export examples for a template.')}</p>
+     <button class="secondary filePick" data-file="import">${t('选择配方文件…','Choose file…')}</button>
+     <div id="syncLive" role="status">${outcome()}</div>
+     <h3>${t('导出配方','Export recipes')}</h3>
+     <div class="fileOptions">${select('ioScope',scopes.map(([k,v])=>[k,v+' · '+selected(k).length]),scope,t('范围','Scope'))}
+     ${select('ioFormat',[['json','JSON'],['csv','CSV']],format,t('格式','Format'))}</div>
+     <small>${t('仅交换文字和参数，不含图片、收藏状态或相机备份。请仅使用有权处理的资料。','Text and settings only. No photos, favorites or camera backups. Use only authorized material.')}</small>
+    </div><div class="modalfoot"><button class="secondary" data-file="close">${t('完成','Done')}</button>
+     <button class="primary" data-file="export" ${count?'':'disabled'}>${t(`导出 ${count} 套…`,`Export ${count}…`)}</button></div></section>`;
+   if(working)pane().querySelectorAll('button,select').forEach(b=>b.disabled=true);
  }
- function status(data){job=data;refresh()}
- function show(){
-   expanded=true;pane().hidden=false;
-   $('main').inert=$('#side').inert=true;refresh();$('#libraryPane .primary')?.focus();
+ function show(id=''){
+    single=id;scope=single?'single':'all';job=state.storageError?{phase:'error',field:'storage'}:{};
+    opened=true;pane().hidden=false;
+    $('main').inert=$('#side').inert=$('#overlay').inert=true;
+    refresh();pane().querySelector('.filePick').focus();
  }
  function hide(){
-   expanded=false;pane().hidden=true;pane().innerHTML='';
-   $('main').inert=$('#side').inert=false;
-   $('.syncLink')?.focus();
+    if(working)return;
+    opened=false;pane().hidden=true;pane().innerHTML='';
+    $('#overlay').inert=false;
+    $('main').inert=$('#side').inert=!!(state.detail||state.preview);
+    $(state.detail?'[data-action=shareRecipe]':'.syncLink')?.focus();
  }
- document.addEventListener('change',e=>{if(e.target.id==='allSamples')allPhotos=e.target.checked});
- document.addEventListener('click',e=>{
-    const op=e.target.closest('[data-sync]')?.dataset.sync;
-    if(!op||!expanded)return;
-    if(op==='hide')hide();
-    if(op==='pause'&&active()){status({phase:'stopping'});post('libraryCancel')}
-    if(op==='start'&&!active()){
-        status({phase:'directory'});post('librarySync',{allPhotos});
-    }
+ document.addEventListener('change',e=>{
+    if(e.target.id==='ioScope'){scope=e.target.value;refresh()}
+    if(e.target.id==='ioFormat')format=e.target.value;
  });
- document.addEventListener('keydown',e=>{if(expanded&&e.key==='Escape'){e.preventDefault();hide()}});
- return {entry,show,status,refresh,open:()=>expanded,photo,hero,current,move};
+ document.addEventListener('click',e=>{
+    const op=e.target.closest('[data-file]')?.dataset.file;
+    if(!op||!opened||working)return;
+    if(op==='close'){hide();return}
+    working=true;refresh();
+    if(op==='import')post('recipeImport');
+    else post('recipeExport',{format,ids:selected(scope).map(r=>r.id)});
+ });
+ document.addEventListener('keydown',e=>{if(opened&&e.key==='Escape'){e.preventDefault();hide()}});
+ window.libraryProgress=data=>{working=false;job=data;refresh()};
+ return {entry,show,refresh,open:()=>opened,photo,hero,current:photo};
 })();
-window.libraryProgress=LibraryUI.status;

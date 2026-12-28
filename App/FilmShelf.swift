@@ -97,7 +97,6 @@ final class FilmApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication) -> Bool {true}
     func applicationShouldTerminate(_ sender:NSApplication) -> NSApplication.TerminateReply {
         if host?.busy == true || host?.studio.exporting == true {return .terminateCancel}
-        host?.cancelLibraryUpdate()
         return .terminateNow
     }
 }

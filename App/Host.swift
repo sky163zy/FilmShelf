@@ -39,50 +39,8 @@ struct Catalog {
         }
         guard !cameras.isEmpty else { throw ShelfError.catalog }
     }
-    private(set) var updated = ""
-    mutating func mergeDownloads(_ directory:URL) {
-        let file=directory.appendingPathComponent("library.json")
-        guard let data=try? Data(contentsOf:file),
-              let obj=try? JSONSerialization.jsonObject(with:data) as? Object,
-              obj["version"] as? Int == 1, let date=obj["updated"] as? String,
-              let downloaded=obj["rows"] as? [Object], !downloaded.isEmpty,
-              let models=obj["cameras"] as? [String:[String]], !models.isEmpty else {return}
-        var byKey=[String:Int]()
-        for (i,row) in rows.enumerated() { if let k=row["id"] as? String {byKey[k]=i} }
-        var merged=rows
-        for var row in downloaded {
-            guard let id=row["id"] as? String, !id.hasPrefix("shelf-"),
-                  id.range(of:"^[a-z0-9][a-z0-9-]{0,149}$",options:.regularExpression) != nil,
-                  let source=row["source"] as? String, source.hasPrefix("https://fujixweekly.com/"),
-                  row["models"] is [String], row["settings"] is [String:String],
-                  row["name"] is String, row["zh"] is String,
-                  row["groups"] is [String], row["notes"] is [String],row["notesZH"] is [String],
-                  let photo=row["photoID"] as? String,
-                  photo.isEmpty || photo.range(of:"^[a-f0-9]{32}$",options:.regularExpression) != nil else {return}
-            row["localPhoto"]=true
-            if let index=byKey[id] {
-                let base=merged[index]
-                guard source == base["source"] as? String else {continue}
-                for key in ["zh","enText","zhText","notesZH","notes"] { row[key]=base[key] }
-                if row["missingPhoto"] as? Bool == true {
-                    row["missingPhoto"]=false
-                    row["localPhoto"]=false
-                    row["photoID"]=base["photoID"]
-                    row["photoURL"]=base["photoURL"]
-                }
-                merged[index]=row
-            } else {
-                byKey[id]=merged.count
-                merged.append(row)
-            }
-        }
-        for (family,list) in models {
-            for name in list where !(cameras[family] ?? []).contains(name) {
-                cameras[family,default:[]].append(name)
-            }
-        }
-        rows=merged
-        updated=date
+    mutating func apply(_ result:Object) {
+        if let records=result["rows"] as? [Object], !records.isEmpty { rows=records }
     }
     func recipe(_ id: String) -> Object? { rows.first { ($0["id"] as? String) == id } }
 }
@@ -109,97 +67,64 @@ struct USB {
     }
 }
 
-// Serve only content-addressed local JPEGs, without granting WebKit access to
-// the library manifest, camera backups or the user's other files.
-final class LibraryPhotos: NSObject, WKURLSchemeHandler {
-    let folder: URL
-    init(_ library: URL) { folder=library.appendingPathComponent("photos") }
-    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
-        guard let url=task.request.url, url.host == "sample",
-              url.path.range(of:"^/[a-f0-9]{32}\\.jpg$",options:.regularExpression) != nil else {
-            task.didFailWithError(URLError(.badURL));return
-        }
-        let path=folder.appendingPathComponent(url.lastPathComponent)
-        guard let facts=try? path.resourceValues(forKeys:[.isSymbolicLinkKey,.fileSizeKey]),
-              facts.isSymbolicLink == false, (facts.fileSize ?? Int.max) <= 16_000_000,
-              let bytes=try? Data(contentsOf:path,options:.mappedIfSafe),
-              bytes.starts(with:[255,216]) else {task.didFailWithError(URLError(.fileDoesNotExist));return}
-        task.didReceive(URLResponse(url:url,mimeType:"image/jpeg",expectedContentLength:bytes.count,textEncodingName:nil))
-        task.didReceive(bytes)
-        task.didFinish()
-    }
-    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
-}
-
 final class Host: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let root: URL
     private let bundled: Catalog
     private(set) var catalog: Catalog
-    private(set) var updateProcess: Process?
     let libraryFolder: URL
-    private var syncStatus: Object = [:]
-
-    func cancelLibraryUpdate() {
-        if let proc=updateProcess, proc.isRunning {proc.terminate()}
+    private var storageError=false
+    static func exchange(_ base:Catalog, _ root:URL, _ folder:URL, _ request:Object, _ path:String="") throws -> Object {
+        let task=Process(), input=Pipe(), output=Pipe()
+        task.executableURL=root.deletingLastPathComponent().appendingPathComponent("MacOS/FilmUSB")
+        task.arguments=["-I","-S","-B",root.appendingPathComponent("recipeio/cli.py").path,folder.path,path]
+        task.standardInput=input
+        task.standardOutput=output
+        let data=try JSONSerialization.data(withJSONObject:["base":base.rows,"cameras":base.cameras,"request":request])
+        try task.run()
+        try input.fileHandleForWriting.write(contentsOf:data)
+        try input.fileHandleForWriting.close()
+        let result=output.fileHandleForReading.readDataToEndOfFile()
+        task.waitUntilExit()
+        guard task.terminationStatus==0, let obj=try JSONSerialization.jsonObject(with:result) as? Object
+        else { throw ShelfError.catalog }
+        return obj
     }
 
-    private func startLibraryUpdate(_ all:Bool) {
-        guard updateProcess == nil else {return}
-        let task=Process()
-        let pipe=Pipe()
-        task.executableURL=root.deletingLastPathComponent().appendingPathComponent("MacOS/FilmUSB")
-        task.arguments=["-I","-S","-B",root.appendingPathComponent("syncfx/cli.py").path,
-                        libraryFolder.path,all ? "all":"cover"]
-        task.standardOutput=pipe
-        task.standardInput=FileHandle.nullDevice
-        let failure:Object=["phase":"error","zh":"更新未完成，请检查网络和安装目录。","en":"Update interrupted. Check the network and installation."]
-        do {try task.run()} catch {deliver("libraryProgress",failure);return}
-        updateProcess=task
-        syncStatus=["phase":"directory"]
-        DispatchQueue.global(qos:.utility).async {
-            let stream=pipe.fileHandleForReading
-            var buf=Data()
-            var terminal:Object?
-            while true {
-                let chunk=stream.availableData
-                if chunk.isEmpty {break}
-                buf.append(chunk)
-                while let end=buf.firstIndex(of:10) {
-                    let line=buf[..<end]
-                    buf.removeSubrange(...end)
-                    guard let event=try? JSONSerialization.jsonObject(with:line) as? Object,
-                          let phase=event["phase"] as? String else {continue}
-                    if ["done","error","cancelled"].contains(phase) {terminal=event}
-                    else {
-                        DispatchQueue.main.async {
-                            self.syncStatus=event
-                            self.deliver("libraryProgress",event)
-                        }
-                    }
+    private func chooseRecipeFile(_ request:Object) {
+        let failure:Object=["phase":"error","field":"file"]
+        guard !busy && !studio.exporting else { deliver("libraryProgress",failure);return }
+        preview=nil // Discard any dismissed USB plan before opening a file.
+        let url:URL?
+        if request["action"] as? String=="recipeImport" {
+            let panel=NSOpenPanel()
+            panel.allowedFileTypes=["csv","json"]
+            panel.allowsMultipleSelection=false
+            url=panel.runModal() == .OK ? panel.url:nil
+        } else {
+            let panel=NSSavePanel()
+            let ext=request["format"] as? String=="csv" ? "csv":"json"
+            panel.allowedFileTypes=[ext]
+            panel.nameFieldStringValue="FilmShelf."+ext
+            url=panel.runModal() == .OK ? panel.url:nil
+        }
+        guard let file=url else { deliver("libraryProgress",["phase":"cancel"]);return }
+        busy=true
+        let base=bundled,dir=libraryFolder,resources=root
+        DispatchQueue.global(qos:.userInitiated).async { [self] in
+            let response=(try? Self.exchange(base,resources,dir,request,file.path)) ?? failure
+            DispatchQueue.main.async { [self] in
+                busy=false
+                var status=response
+                if status.removeValue(forKey:"rows") != nil {
+                    catalog.apply(response)
+                    studio.catalog=catalog
+                    storageError=false
+                    deliver("libraryUpdated",["rows":catalog.rows,"cameras":catalog.cameras,"storageError":false])
                 }
-            }
-            task.waitUntilExit()
-            let result=terminal ?? failure
-            DispatchQueue.main.async {
-                self.updateProcess=nil
-                self.syncStatus=result
-                if result["phase"] as? String == "done" {
-                    var fresh=self.bundled
-                    fresh.mergeDownloads(self.libraryFolder)
-                    guard fresh.updated == result["updated"] as? String else {
-                        self.syncStatus=failure
-                        self.deliver("libraryProgress",failure)
-                        return
-                    }
-                    self.catalog=fresh
-                    self.studio.catalog=fresh
-                    self.deliver("libraryProgress",result)
-                    self.deliver("libraryUpdated",["rows":fresh.rows,"cameras":fresh.cameras,"updated":fresh.updated])
-                } else { self.deliver("libraryProgress",result) }
+                deliver("libraryProgress",status)
             }
         }
     }
-
 
     let usbProfiles:[String:Object]
     let prefs: UserDefaults
@@ -254,10 +179,14 @@ final class Host: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
     init(resources:URL, prefs:UserDefaults = .standard, library:URL? = nil) throws {
         root=resources
-        libraryFolder = library ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/FilmShelf/Library")
+        libraryFolder = library ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/FilmShelf/Public")
         bundled = try Catalog(resources.appendingPathComponent("recipes.sqlite"))
         catalog = bundled
-        catalog.mergeDownloads(libraryFolder)
+        if FileManager.default.fileExists(atPath:libraryFolder.appendingPathComponent("Imported/recipes-v1.json").path) {
+            let loaded=try Self.exchange(bundled,root,libraryFolder,["action":"load"])
+            catalog.apply(loaded)
+            storageError=loaded["storageError"] as? Bool ?? false
+        }
         let manifest=try Data(contentsOf:resources.appendingPathComponent("camera/profiles.json"))
         guard let profiles=try JSONSerialization.jsonObject(with:manifest) as? [String:Object],
               profiles.values.allSatisfy({ (1...7).contains($0["count"] as? Int ?? 0) }) else {throw ShelfError.catalog}
@@ -267,7 +196,6 @@ final class Host: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     func createWebView() -> WKWebView {
         let config=WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
-        config.setURLSchemeHandler(LibraryPhotos(libraryFolder),forURLScheme:"filmshelf")
         config.userContentController.add(self,name:"shelf")
         let w=WKWebView(frame:.zero,configuration:config)
         web=w
@@ -281,7 +209,7 @@ final class Host: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         decisionHandler(action.request.url?.standardizedFileURL == path ? .allow : .cancel)
     }
     func webView(_ webView:WKWebView,didFinish navigation: WKNavigation!) {
-        let initial:Object=["rows":catalog.rows,"cameras":catalog.cameras,"updated":catalog.updated,"syncStatus":syncStatus,"usbProfiles":usbProfiles,"lang":prefs.string(forKey:"language") ?? "zh",
+        let initial:Object=["rows":catalog.rows,"cameras":catalog.cameras,"storageError":storageError,"usbProfiles":usbProfiles,"lang":prefs.string(forKey:"language") ?? "zh",
                             "body":prefs.string(forKey:"cameraFilter") ?? "all",
                             "favorites":prefs.stringArray(forKey:"favorites") ?? [],
                             "layout":prefs.string(forKey:"layout") ?? "grid",
@@ -323,15 +251,7 @@ final class Host: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     func userContentController(_ userContentController: WKUserContentController, didReceive message:WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let input=message.body as? Object,
               let op=input["action"] as? String else {return}
-        if op=="libraryCancel" {cancelLibraryUpdate();return}
-        if op=="librarySync" {
-            guard !busy && !studio.exporting && preview == nil else {
-                deliver("libraryProgress",["phase":"error","zh":"请先完成相机操作或导出。","en":"Finish camera operations or export first."])
-                return
-            }
-            startLibraryUpdate(input["allPhotos"] as? Bool == true)
-            return
-        }
+        if op=="recipeImport" || op=="recipeExport" { chooseRecipeFile(input);return }
         guard !busy else {return}
         if op.hasPrefix("photo") {studio.receive(op,input);return}
         guard !studio.exporting else {return}
@@ -351,11 +271,6 @@ final class Host: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             }
             prefs.set(input["layout"] as? String == "list" ? "list":"grid",forKey:"layout")
             prefs.set(input["sort"] as? String ?? "default",forKey:"sort")
-            return
-        case "article":
-            if let s=catalog.recipe(key)?["source"] as? String, let url=URL(string:s),url.scheme=="https",url.host=="fujixweekly.com" {
-                NSWorkspace.shared.open(url)
-            }
             return
         case "finder":
             let directory=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/FilmShelf/Backups")

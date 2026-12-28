@@ -1,28 +1,24 @@
 """Private pipe protocol for the FilmShelf WinForms host. No HTTP endpoint."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import urlsplit
 import json
 import os
 import sqlite3
 import sys
 import threading
 import traceback
-import webbrowser
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path[:0] = [str(HERE), str(ROOT)]
 import usb_camera as camera
 from companion import Studio
-from syncfx.catalog import merge_library, preferences
-from syncfx.engine import sync, read_library
+from recipeio import preferences
+from recipeio.exchange import Collection
 
 SETTINGS = camera.BACKUPS.parent / 'preferences.json'
-LIBRARY = camera.BACKUPS.parent / 'Library'
+LIBRARY = camera.BACKUPS.parent / 'Public'
 CHANGED = dict(ok=False,code='changed',error='相机连接已更改，请重新读取。',errorEN='Camera changed. Please reconnect.')
-SYNC_ERROR = dict(phase='error', zh='无法更新本地配方库，请检查网络和磁盘空间。',
-                  en='Unable to refresh the library. Check the connection and available disk space.')
 _output = threading.Lock()
 
 
@@ -48,12 +44,9 @@ class Host:
         if not self.bundled or len(self.bundled)!=len(rows):
             raise ValueError('Invalid catalog')
         self.library_lock=threading.Lock()
-        try:
-            cache = None if smoke else read_library(LIBRARY)
-            self.catalog,self.cameras,self.updated=merge_library(self.bundled,self.families,cache)
-        except Exception:
-            # A corrupt external snapshot must never block offline startup.
-            self.catalog,self.cameras,self.updated=merge_library(self.bundled,self.families,None)
+        self.library=None if smoke else Collection(LIBRARY,self.bundled,self.families)
+        self.catalog=self.bundled if smoke else self.library.rows()
+        self.cameras=self.families
         diagnosis=camera.execute({'action':'diagnose'})
         if not diagnosis.get('ok'):
             raise RuntimeError(diagnosis.get('errorEN','Camera module unavailable'))
@@ -67,47 +60,22 @@ class Host:
         self.studio=Studio(lambda e:send('photoEvent',e),lambda:[],lambda:self.folder,
                            lambda path:os.startfile(str(path)),lambda:self.prefs['lang'],lambda key:self.catalog.get(key))
         self.serial=ThreadPoolExecutor(max_workers=1,thread_name_prefix='FilmShelf.USB')
-        self.downloads=ThreadPoolExecutor(max_workers=1,thread_name_prefix='FilmShelf.Library')
-        self.download=None
-        self.cancel=threading.Event()
         self.last=self.pending=None
         self.stop=threading.Event()
         self.started=False
 
-    def _progress(self, data):
-        # Terminal results are announced after rereading the committed snapshot.
-        if not self.stop.is_set() and data.get('phase') not in ('done','cancelled','error'):
-            send('libraryProgress',data)
-
-    def _publish(self, snapshot, result):
-        # Run on the USB queue after any in-flight write and its verification.
-        # Studio snapshots settings for the entire batch inside library_lock.
-        if self.stop.is_set():
-            return
+    def transfer(self, req, path):
+        if not path:
+            return send('libraryProgress',dict(phase='cancel'))
+        self.pending=None
+        if self.studio.exporting:
+            return send('libraryProgress',dict(phase='error',field='busy'))
         with self.library_lock:
-            self.catalog,self.cameras,self.updated=snapshot
-            self.pending=None
+            result=self.library.transfer(req,Path(path))
+            if result['phase']=='added':
+                self.catalog=self.library.rows()
+                send('libraryUpdated',dict(rows=list(self.catalog.values()),cameras=self.cameras,storageError=False))
         send('libraryProgress',result)
-        send('libraryUpdated',dict(rows=list(self.catalog.values()),cameras=self.cameras,updated=self.updated))
-
-    def _refresh(self, all_photos):
-        try:
-            result=sync(LIBRARY,self._progress,self.cancel.is_set,all_photos=all_photos)
-            if self.stop.is_set():
-                return
-            if result['phase']=='done':
-                cache=read_library(LIBRARY)
-                if cache is None or ('updated' in result and cache['updated'] != result['updated']):
-                    raise ValueError('No committed library')
-                snapshot=merge_library(self.bundled,self.families,cache)
-                self.serial.submit(self._publish,snapshot,result).result()
-                return
-            if result['phase'] not in ('cancelled','error'):
-                raise ValueError('Unknown sync result')
-        except Exception:
-            result=SYNC_ERROR
-        if not self.stop.is_set():
-            send('libraryProgress',result)
 
     def scan(self,force=False):
         connection=camera.detect()
@@ -174,15 +142,11 @@ class Host:
         if action=='ready' and not self.started:
             self.started=True
             send('startShelf',dict(rows=list(self.catalog.values()),cameras=self.cameras,
-                                   usbProfiles=self.profiles,updated=self.updated,**self.prefs))
+                                   usbProfiles=self.profiles,storageError=bool(self.library and self.library.error),**self.prefs))
             if not self.smoke:
                 threading.Thread(target=self.monitor,daemon=True).start()
-        elif action=='librarySync' and not self.smoke and not self.stop.is_set():
-            if self.download is None or self.download.done():
-                self.cancel.clear()
-                self.download=self.downloads.submit(self._refresh,req.get('allPhotos') is True)
-        elif action=='libraryCancel':
-            self.cancel.set()
+        elif action in ('recipeImport','recipeExport') and not self.smoke:
+            self.serial.submit(self.transfer,req,envelope.get('recipePath'))
         elif action=='prefs':
             self.prefs=preferences(req)
             if not self.smoke:
@@ -190,11 +154,6 @@ class Host:
                 path=SETTINGS.with_suffix('.'+str(os.getpid())+'.tmp')
                 path.write_text(json.dumps(self.prefs),encoding='utf-8')
                 os.replace(path,SETTINGS)
-        elif action=='article':
-            url=self.catalog.get(req.get('id'),{}).get('source','')
-            parts=urlsplit(url)
-            if parts.scheme=='https' and parts.netloc=='fujixweekly.com':
-                webbrowser.open(url)
         elif action=='finder':
             camera.BACKUPS.mkdir(exist_ok=True,parents=True)
             os.startfile(str(camera.BACKUPS))
@@ -209,9 +168,7 @@ class Host:
 
     def close(self):
         self.stop.set()
-        self.cancel.set()
         self.studio.close()
-        self.downloads.shutdown(wait=True,cancel_futures=True)
         self.serial.shutdown(wait=True,cancel_futures=True)
 
 

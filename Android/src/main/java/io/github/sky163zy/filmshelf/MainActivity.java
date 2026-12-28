@@ -23,7 +23,6 @@ public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://local.filmshelf.invalid";
     private static final String CHANGED = "{\"ok\":false,\"code\":\"changed\"}";
     private final ExecutorService camera = Executors.newSingleThreadExecutor();
-    private final ExecutorService downloads = Executors.newSingleThreadExecutor();
     private final AtomicLong epoch = new AtomicLong();
     private UsbManager usb;
     private UsbPort port;
@@ -32,7 +31,8 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private String permission, token, subject, model;
     private boolean ready, busy, english, syncing;
-    private volatile boolean cancelled, closed;
+    private volatile boolean closed;
+    private JSONObject fileRequest;
     private AlertDialog confirm;
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent i) {
@@ -113,10 +113,6 @@ public final class MainActivity extends Activity {
                             ? "text/css" : path.endsWith(".jpg") ? "image/jpeg" : "text/html";
                     return new WebResourceResponse(type, path.endsWith(".jpg") ? null : "UTF-8",
                             getAssets().open(path.substring(1)));
-                }
-                if (path.matches("/sample/[a-f0-9]{32}\\.jpg")) {
-                    return new WebResourceResponse("image/jpeg", null,
-                            new FileInputStream(new File(getFilesDir(),"Library/photos/"+url.getLastPathSegment())));
                 }
             }
         } catch (IOException ignored) {}
@@ -271,19 +267,74 @@ public final class MainActivity extends Activity {
         });
     }
 
-    public boolean cancelled() { return closed || cancelled; }
-    public void progress(String json) { event("libraryProgress",json); }
-    public void updated(String json) { event("libraryUpdated",json); }
+    private static final int IMPORT=710, EXPORT=711, LIMIT=4*1024*1024;
+    private static final String FILE_ERROR="{\"phase\":\"error\",\"field\":\"file\"}";
 
-    private void update(boolean all) {
-        if (syncing) return;
+    private void fileDone(String result) {
+        runOnUiThread(()->{
+            fileRequest=null;
+            syncing=false;
+            event("libraryProgress",result);
+        });
+    }
+
+    private void chooseFile(JSONObject req,boolean importing) {
+        if(busy || syncing) {event("libraryProgress",FILE_ERROR);return;}
+        token=null;
         syncing=true;
-        cancelled=false;
-        downloads.execute(()->{
-            try { phone.callAttr("update",this,all); }
-            catch (Exception failure) {
-                progress("{\"phase\":\"error\",\"zh\":\"下载中断，请稍后重试。\",\"en\":\"Download interrupted. Please retry.\"}");
-            } finally { runOnUiThread(()->syncing=false); }
+        fileRequest=req;
+        Intent pick=new Intent(importing ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_CREATE_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        if(importing) {
+            // File providers often use text/plain or application/octet-stream for CSV.
+            pick.setType("*/*");
+        } else {
+            boolean csv="csv".equals(req.optString("format"));
+            pick.setType(csv ? "text/csv" : "application/json");
+            pick.putExtra(Intent.EXTRA_TITLE,csv ? "FilmShelf.csv" : "FilmShelf.json");
+        }
+        try { startActivityForResult(pick,importing ? IMPORT : EXPORT); }
+        catch(ActivityNotFoundException e) { fileDone(FILE_ERROR); }
+    }
+
+    @Override protected void onActivityResult(int code,int result,Intent intent) {
+        super.onActivityResult(code,result,intent);
+        if(code!=IMPORT && code!=EXPORT)return;
+        JSONObject request=fileRequest;
+        if(request==null)return;
+        if(result!=RESULT_OK || intent==null || intent.getData()==null){
+            fileDone("{\"phase\":\"cancel\"}");
+            return;
+        }
+        Uri uri=intent.getData();
+        if(!"content".equals(uri.getScheme())) {fileDone(FILE_ERROR);return;}
+        camera.execute(()->{
+            try {
+                if(code==IMPORT) {
+                    ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                    try(InputStream in=getContentResolver().openInputStream(uri)){
+                        byte[] buf=new byte[16384];
+                        int n;
+                        while((n=in.read(buf))!=-1) {
+                            if(bytes.size()+n>LIMIT) {
+                                fileDone("{\"phase\":\"error\",\"field\":\"size\"}");
+                                return;
+                            }
+                            bytes.write(buf,0,n);
+                        }
+                    }
+                    String feedback=phone.callAttr("add_file",bytes.toByteArray()).toString();
+                    if("added".equals(new JSONObject(feedback).optString("phase")))
+                        event("libraryUpdated",phone.callAttr("snapshot",false).toString());
+                    fileDone(feedback);
+                } else {
+                    byte[] bytes=phone.callAttr("export_file",request.toString()).toJava(byte[].class);
+                    try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        out.write(bytes);
+                    }
+                    fileDone(new JSONObject().put("phase","saved").put("count",request.getJSONArray("ids").length()).toString());
+                }
+            } catch(Exception failure){fileDone(FILE_ERROR);}
         });
     }
 
@@ -301,19 +352,8 @@ public final class MainActivity extends Activity {
                             english="en".equals(req.optString("lang"));
                             prefs.edit().putString("prefs",raw).putBoolean("english",english).apply();
                             break;
-                        case "article":
-                            String key=req.optString("id");
-                            camera.execute(()->{
-                                String link=phone.callAttr("article",key).toString();
-                                if (link.matches("https://fujixweekly\\.com/[a-zA-Z0-9_/-]+"))
-                                    runOnUiThread(()->{
-                                        try {startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(link)));}
-                                        catch (ActivityNotFoundException ignored) {}
-                                    });
-                            });
-                            break;
-                        case "librarySync": update(req.optBoolean("allPhotos"));break;
-                        case "libraryCancel": cancelled=true;break;
+                        case "recipeImport": chooseFile(req,true);break;
+                        case "recipeExport": chooseFile(req,false);break;
                         case "rescan": if (!busy) scan(true); break;
                         case "preview": case "restorePreview": case "commit": case "read": case "backups":
                             if (!busy) { busy=true;transfer(req,false); }
@@ -341,7 +381,6 @@ public final class MainActivity extends Activity {
         if (confirm!=null) confirm.dismiss();
         unregisterReceiver(receiver);
         camera.shutdown();
-        downloads.shutdown();
         web.destroy();
         super.onDestroy();
     }

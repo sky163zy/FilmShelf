@@ -6,9 +6,9 @@
 2. 双击 MSI 为当前用户安装，从开始菜单启动 FilmShelf。可在 Windows 设置的「应用」中卸载。使用便携版时，将 ZIP 完整解压到本地文件夹，再双击 `FilmShelf.exe`。请保留同级的 DLL 和文件夹。当前程序没有代码签名，打开前请核对来源和 SHA-256。
 3. 胶片库默认中文，按机型筛选后可查看兼容机型和各项菜单值。按 **Ctrl+3** 打开「RAW 冲洗」，按 **Ctrl+O** 选择一张或多张 RAF、JPEG、PNG 或 TIFF。选择配方，拖动分隔线比较，再设定 JPEG 尺寸、质量和输出目录。先试导一张，检查明暗与颜色。Windows 版使用 LibRaw，结果可能与相机和 Mac 不同。
 
-## 获取配方
+## 本地导入与导出
 
-在左侧选择「获取公开配方 → 一键获取」，可选择同时获取文中全部可识别样片。在「检查更新」中可增量更新或补齐中断的任务。文件保存在 `%LOCALAPPDATA%\FilmShelf\Library`。获取过程需要网络，完成后可离线浏览。请勿将第三方资料打包公开。
+打开左栏「导入与导出」，选择本地 JSON 或 CSV 文件。可导出单条配方、收藏、导入库、示例或全部配方。请参考[格式说明](../docs/FORMAT.md)。新库保存在 `%LOCALAPPDATA%\FilmShelf\Public\Imported`。升级不读取或删除旧库。
 
 ## 连接相机
 
@@ -22,9 +22,9 @@
 
 ```powershell
 python Windows/build.py --smoke
-Get-FileHash .build/dist/FilmShelf-1.5.1-Windows-x64.zip
+Get-FileHash .build/dist/FilmShelf-1.7.0-Windows-x64.zip
 # 可选，使用 WiX Toolset 3.14.1 的工具目录制作 MSI
-python Windows/installer.py .build/dist/FilmShelf-1.5.1-Windows-x64.zip --wix .build/wix/tools
+python Windows/installer.py .build/dist/FilmShelf-1.7.0-Windows-x64.zip --wix .build/wix/tools
 ```
 
 脚本使用系统 C# 编译器，下载固定版本的 CPython、WebView2 SDK、NumPy、Pillow 和 rawpy，核对 SHA-256 后打包。离线构建可按 [prepare.py](prepare.py) 的 `ARCHIVES` 清单预置文件到 `.build/win-deps`。测试使用包内的解释器。没有桌面的构建环境可省略 `--smoke`。

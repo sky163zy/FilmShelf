@@ -6,25 +6,16 @@ if [[ $# -gt 1 || ($# -eq 1 && "$1" != --public) ]]; then
     echo "Usage: ./tools/installer.sh [--public]" >&2
     exit 2
 fi
-if [[ ${1:-} == --public ]]; then
-    app='FilmShelf.app'
-    identifier='io.github.sky163zy.FilmShelf'
-    output="$PWD/.build/public"
-else
-    app='富士胶片库.app'
-    identifier='local.filmshelf.xt3'
-    output="$PWD"
-fi
+app='FilmShelf.app'
+identifier='io.github.sky163zy.FilmShelf'
+output="$PWD/.build/public"
 source_app="$output/$app"
 version=$(plutil -extract CFBundleShortVersionString raw -o - "$source_app/Contents/Info.plist")
 test "$(plutil -extract CFBundleIdentifier raw -o - "$source_app/Contents/Info.plist")" = "$identifier"
 codesign --verify --deep --strict "$source_app"
 mkdir -p .build
 work=$(mktemp -d "$PWD/.build/installer-XXXXXX")
-base="富士胶片库-$version-Mac"
-if [[ ${1:-} == --public ]]; then
-    base="FilmShelf-$version-macOS-arm64"
-fi
+base="FilmShelf-$version-macOS-arm64"
 mkdir -m 755 "$work/root"
 ditto --noextattr --noqtn "$source_app" "$work/root/$app"
 pkgbuild --analyze --root "$work/root" "$work/components.plist"
@@ -57,8 +48,8 @@ res = app / 'Contents/Resources'
 env = dict(PATH='/nonexistent', PYTHONPATH='/missing', PYTHONHOME='/missing', LC_ALL='C')
 info = json.loads(check_output([app/'Contents/MacOS/FilmUSB','-I','-S','-B',res/'camera/bridge.py'],
                    env=env, cwd='/', text=True, input='{"action":"diagnose"}'))
-sync = json.loads(check_output([app/'Contents/MacOS/FilmUSB','-I','-S','-B',res/'syncfx/cli.py','--check'],env=env,cwd='/'))
-assert sync['sections'] >= 11 and not list(app.rglob('library.json'))
+sync = json.loads(check_output([app/'Contents/MacOS/FilmUSB','-I','-S','-B',res/'recipeio/cli.py','--check'],env=env,cwd='/'))
+assert sync['offline'] and not list(app.rglob('library.json'))
 profiles = json.loads((res/'camera/profiles.json').read_bytes())
 assert info['ok'] and info['profiles']==profiles and len(profiles)>=27
 assert all(profiles[m]['count']==7 for m in ['X-T2','X-T20','X-T3'])
@@ -68,13 +59,10 @@ catalog = [json.loads(r) for r, in db.execute('SELECT json FROM recipes')]
 models = {m for m, in db.execute('SELECT model FROM cameras')}
 db.close()
 photos = {p.stem for p in (res/'UI/photos').glob('*.jpg') if p.stat().st_size}
-if sys.argv[3]=='io.github.sky163zy.FilmShelf':
-    assert len(catalog)==len(photos)==8 and len(models)==60
-    assert all(r.get('original') is True and r['author']=='FilmShelf' and r['id'].startswith('shelf-') for r in catalog)
-    assert {r['id'] for r in catalog} == photos
-    assert not any(r['photoURL'] for r in catalog)
-else:
-    assert len(catalog)>=459 and len(photos)>=425 and len(models)>=62
+assert len(catalog)==len(photos)==8 and len(models)==60
+assert all(r.get('original') is True and r['author']=='FilmShelf' and r['id'].startswith('shelf-') for r in catalog)
+assert {r['id'] for r in catalog} == photos
+assert not any(r['photoURL'] for r in catalog)
 assert all(r['photoID'] in photos and r['name'] and r['zh'] for r in catalog)
 assert set(profiles)<=models
 assert all((res/'docs'/p).is_file() for p in ('SOURCES.md','DISCLAIMER.md'))
